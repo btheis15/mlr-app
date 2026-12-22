@@ -779,7 +779,13 @@ export function ChatHeader({
     </>
   );
   return (
-    <header className="flex shrink-0 items-center gap-1 border-b border-border/70 bg-card px-1.5 py-1.5">
+    // The header owns the top inset for every room. --band-h matters: in the installed
+    // app .ios-top-band (globals.css) paints OVER the top of a chat, so without it the
+    // header is clipped. Same background as the band, so the two read as one bar.
+    <header
+      className="flex shrink-0 items-center gap-1 border-b border-border bg-background px-1.5 pb-2"
+      style={{ paddingTop: "calc(var(--safe-top) + var(--band-h) + 0.375rem)" }}
+    >
       {backHref ? (
         <Link href={backHref} aria-label={`Back to ${backLabel}`} className={side}>{back}</Link>
       ) : (
@@ -823,7 +829,7 @@ export function ChatShell({ children, ...header }: { children: ReactNode; emoji:
     };
   }, []);
   return (
-    <div ref={rootRef} className="fixed inset-x-0 top-0 z-50 mx-auto flex h-[100dvh] max-w-md flex-col bg-card" style={{ paddingTop: "var(--safe-top)" }}>
+    <div ref={rootRef} className="fixed inset-x-0 top-0 z-50 mx-auto flex h-[100dvh] max-w-md flex-col bg-card">
       <ChatHeader {...header} />
       {children}
     </div>

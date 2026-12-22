@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { describeWeather, WeatherGlyph, type Sky } from "@/components/WeatherGlyph";
 import { formatHour } from "@/lib/format";
+import { fetchSnow, snowFacts, type SnowSnapshot } from "@/lib/snow";
 import { useCachedResource } from "@/lib/swrCache";
 
 // Open-Meteo, no API key needed. Lat/long is Tomahawk, WI (the resort). Every
@@ -17,6 +18,7 @@ const FORECAST_URL =
   "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=6";
 
 const CACHE_MS = 30 * 60 * 1000; // 30 minutes
+const SNOW_CACHE_MS = 12 * 60 * 60 * 1000; // 12 hours: it moves slowly
 const HOURS_SHOWN = 12;
 
 interface HourForecast {
@@ -171,12 +173,15 @@ export function WeatherCard() {
     fetchWeather,
     { persist: "local", ttlMs: CACHE_MS },
   );
+  // Its own fetch, so a problem with the snow numbers never costs the forecast.
+  const { data: snow } = useCachedResource<SnowSnapshot | null>("snow.v1", null, fetchSnow, { persist: "local", ttlMs: SNOW_CACHE_MS });
   const [open, setOpen] = useState(false);
 
   if (!snap) return null;
 
   const { sky, label } = describeWeather(snap.code);
   const today = snap.days[0];
+  const snowNow = snow ? snowFacts(snow) : [];
   const weekLo = Math.min(snap.temp, ...snap.days.map((d) => d.lo));
   const weekHi = Math.max(snap.temp, ...snap.days.map((d) => d.hi));
   const at = (t: number) => ((t - weekLo) / Math.max(1, weekHi - weekLo)) * 100;
@@ -192,8 +197,9 @@ export function WeatherCard() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={`relative block w-full bg-gradient-to-b text-left ${skyBg(sky, snap.night)}`}
+        className="relative block w-full text-left"
       >
+        <span className={`relative block bg-gradient-to-b ${skyBg(sky, snap.night)}`}>
         {snap.night && (sky === "clear" || sky === "partly") && (
           <svg aria-hidden className="absolute inset-0 h-full w-full fill-white/70" viewBox="0 0 400 110" preserveAspectRatio="xMidYMin slice">
             {STARS.map(([x, y], i) => (
@@ -220,6 +226,20 @@ export function WeatherCard() {
           </span>
           <WeatherGlyph sky={sky} night={snap.night} size={48} />
         </span>
+        </span>
+        {snowNow.length > 0 && (
+          <span className="relative -mt-2.5 flex flex-wrap items-center justify-center gap-x-4 px-4 pb-5 text-sm">
+            {snowNow.map((f) => (
+              <span key={f.label} className="flex items-center gap-1.5 whitespace-nowrap">
+                {f.label === "on the ground" && <SnowGlyph />}
+                <span>
+                  {f.label === "on the ground" && <span className="sr-only">Snow: </span>}
+                  <span className="font-semibold tabular-nums">{f.value}</span> {f.label}
+                </span>
+              </span>
+            ))}
+          </span>
+        )}
         <span aria-hidden className={`absolute bottom-0 left-1/2 -ml-2.5 transition-transform ${open ? "-rotate-90" : "rotate-90"}`}>
           <Icon name="chevron" size={20} strokeWidth={2.4} />
         </span>
@@ -289,6 +309,16 @@ export function WeatherCard() {
         </div>
       )}
     </section>
+  );
+}
+
+function SnowGlyph() {
+  return (
+    <svg aria-hidden width={16} height={16} viewBox="0 0 24 24" fill="none" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0 stroke-sky-drop">
+      {[0, 60, 120, 180, 240, 300].map((a) => (
+        <path key={a} d="M12 12V2.500M9.500 4.500 12 7l2.500-2.500" transform={`rotate(${a} 12 12)`} />
+      ))}
+    </svg>
   );
 }
 

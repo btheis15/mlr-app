@@ -916,7 +916,7 @@ export function FeedView() {
   if (houseChannel && active === houseChannel.key) {
     return (
       <>
-        <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
+        <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)" }}>
           <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-card" />
           <ChatHeader
             emoji={houseChannel.emoji}
@@ -964,7 +964,7 @@ export function FeedView() {
   if (activeChannel) {
     return (
       <>
-        <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
+        <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)" }}>
           <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-card" />
           <ChatHeader
             emoji={activeChannel.emoji}
@@ -1019,7 +1019,7 @@ export function FeedView() {
   const archivedActive = archivedChannels.find((c) => c.key === active);
   if (archivedActive) {
     return (
-      <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
+      <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)" }}>
         <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-card" />
         <ChatHeader
           emoji="🗄️"
@@ -1039,7 +1039,7 @@ export function FeedView() {
   const activeEvent = eventChats.find((e) => eventKey(e.eventId) === active);
   if (activeEvent) {
     return (
-      <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
+      <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)" }}>
         <div className="min-h-0 flex-1">
           <EventChat
             key={activeEvent.eventId}
