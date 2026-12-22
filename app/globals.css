@@ -88,11 +88,11 @@ html {
 }
 
 html {
-  /* Slightly larger base so the whole app (rem-based text + spacing) reads
-     bigger and roomier — easier for everyone, especially older eyes. This is the
+  /* The base for the whole app (rem-based text + spacing). Was 17px, which read
+     a little too big across the board; older eyes have Larger/Largest. This is the
      rem root; the in-app "Text size" control (TextSizeControl) overrides it
      inline to 19px / 21px, scaling the whole app proportionally. */
-  font-size: 17px;
+  font-size: 16px;
 }
 
 /* Body inherits the rem root above (1rem), so the Text-size control's override
