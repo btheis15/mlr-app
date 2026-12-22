@@ -432,10 +432,44 @@ function StayRow({
   );
 }
 
+type DayDetailsProps = {
+  day: string;
+  birthdays?: MemberBirthday[];
+  showHouse?: boolean;
+  onOpenBirthday?: (person: MemberBirthday) => void;
+  /** Real stays overlapping this day (already filtered by the caller). */
+  stays: HouseStay[];
+  /** Derived stays overlapping this day — the half this list used to ignore. */
+  implied: ImpliedStay[];
+  events: ResortEvent[];
+  today: string;
+  onOpenStay: (id: string) => void;
+  onOpenEvent: (id: string) => void;
+};
+
+/** The House calendar's tap-a-day sheet: DayDetails in a slide-up panel. */
+function DaySheet({ onAdd, onClose, ...details }: DayDetailsProps & { onAdd?: () => void; onClose: () => void }) {
+  return (
+    <DaySheetShell heading={formatDayTitle(details.day)} onClose={onClose} onAdd={onAdd}>
+      <DayDetails {...details} />
+    </DaySheetShell>
+  );
+}
+
+/** "Tuesday, December 29" */
+export function formatDayTitle(day: string): string {
+  return new Date(`${day}T00:00:00`).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 /** A single day's roster — who's up + what resort event falls that day. Shared
- *  with the Calendar screen, which also passes birthdays and can switch the house
- *  section off (its layer is hidden, or the viewer isn't in a house). */
-export function DaySheet({
+ *  with the Calendar screen, which shows it inline under the month, also passes
+ *  birthdays, and can switch the house section off (its layer is hidden, or the
+ *  viewer isn't in a house). */
+export function DayDetails({
   day,
   stays,
   implied,
@@ -446,35 +480,11 @@ export function DaySheet({
   onOpenStay,
   onOpenEvent,
   onOpenBirthday,
-  onAdd,
-  onClose,
-}: {
-  day: string;
-  birthdays?: MemberBirthday[];
-  showHouse?: boolean;
-  onOpenBirthday?: (person: MemberBirthday) => void;
-  /** Real stays overlapping this day (already filtered by the caller). */
-  stays: HouseStay[];
-  /** Derived stays overlapping this day — the half this sheet used to ignore. */
-  implied: ImpliedStay[];
-  events: ResortEvent[];
-  today: string;
-  onOpenStay: (id: string) => void;
-  onOpenEvent: (id: string) => void;
-  onAdd?: () => void;
-  onClose: () => void;
-}) {
+}: DayDetailsProps) {
   // One shared derivation for "who's here on this day" — see occupantsOnDay.
   const occupants = occupantsOnDay({ day, stays, implied });
-  // Lightweight sheet reusing the shared Sheet primitive via a dynamic import
-  // would be overkill; DaySheet builds directly on Sheet like the others.
-  const heading = new Date(`${day}T00:00:00`).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
   return (
-    <DaySheetShell heading={heading} onClose={onClose} onAdd={onAdd}>
+    <>
       {!showHouse && events.length === 0 && birthdays.length === 0 && (
         <p className="px-0.5 text-sm text-muted">Nothing on your calendar this day.</p>
       )}
@@ -583,7 +593,7 @@ export function DaySheet({
         )}
       </div>
       )}
-    </DaySheetShell>
+    </>
   );
 }
 

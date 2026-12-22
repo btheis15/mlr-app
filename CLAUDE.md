@@ -3525,11 +3525,15 @@ Fest year), **the viewer's own house** (`useHouseCalendar` stays + RSVP-derived
 housemates) and **birthdays** (`profiles.birthday`). No migration, no data of its
 own; every tap opens the existing `EventSheet` / `HouseStaySheet` / `MemberSheet`.
 
+- **Tapping a day shows it inline under the month** (Apple Calendar style), not in
+  a sheet: the day is highlighted, today is picked by default, and the add buttons
+  pre-fill the picked date. Rows hold two bars so month + day fit one phone screen.
+  The House calendar still uses a slide-up `DaySheet`; both render `DayDetails`.
 - **Filters** are chips; the choice is stored per member **on the device**
   (`mlr.calendar.hidden.<uid>`, outside `mlr.cache.*` so sign-out keeps it). It
   stores what's HIDDEN, so a new layer starts visible. "View as" never saves.
 - Guests see MLR events only; the house chip hides for anyone not in a house.
-- **Shared with the House calendar, don't re-derive:** `DaySheet` (exported from
+- **Shared with the House calendar, don't re-derive:** `DayDetails` (exported from
   [`HouseCalendar`](components/HouseCalendar.tsx)), `useImpliedStays`
   ([`lib/hooks.ts`](lib/hooks.ts)) and the month-grid helpers. `birthdayInYear()`
   is also what Home's `BirthdaysCard` uses (Feb 29 → Feb 28 off leap years).

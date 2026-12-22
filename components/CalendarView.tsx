@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { HouseStay } from "@/lib/types";
 import {
   CALENDAR_LAYERS,
@@ -27,20 +27,22 @@ import { useDemoDate } from "@/lib/DemoDateProvider";
 import { EventComposer } from "@/components/EventComposer";
 import { EventSheet } from "@/components/EventSheet";
 import { useGuest } from "@/components/Guard";
-import { DaySheet } from "@/components/HouseCalendar";
+import { DayDetails, formatDayTitle } from "@/components/HouseCalendar";
 import { HouseStayComposer } from "@/components/HouseStayComposer";
 import { HouseStaySheet } from "@/components/HouseStaySheet";
 import { useIdentity } from "@/components/IdentityProvider";
 import { MemberSheet } from "@/components/MemberSheet";
 import { SkeletonList } from "@/components/Skeleton";
 
-// The Calendar screen: a labeled month grid plus a list of what's on that month,
-// drawn from up to three calendars the member can switch on and off. It owns no
+// The Calendar screen: a labeled month grid, the picked day's items right under
+// it (like Apple Calendar — tap from day to day, nothing to close), then a list of
+// what's on that month. Drawn from up to three calendars the member can switch on and off. It owns no
 // data of its own — events, stays and birthdays come from the same hooks the
 // Events page, House calendar and Home use, and every tap opens the existing
 // sheet for that thing.
 
-const MAX_LANES = 3;
+// Two, so the month and the picked day fit on one phone screen together.
+const MAX_LANES = 2;
 // Same hues as the House calendar's dots (house = green, resort = orange).
 const LAYER_COLOR: Record<CalendarLayer, { solid: string; soft: string }> = {
   mlr: { solid: "bg-accent text-white", soft: "bg-accent/12 text-accent" },
@@ -50,7 +52,6 @@ const LAYER_COLOR: Record<CalendarLayer, { solid: string; soft: string }> = {
 
 type StayComposer = { mode: "new"; date?: string } | { mode: "edit"; stay: HouseStay };
 type Open =
-  | { kind: "day"; day: string }
   | { kind: "event"; id: string }
   | { kind: "stay"; id: string }
   | { kind: "person"; person: MemberBirthday }
@@ -100,6 +101,11 @@ export function CalendarView() {
   const [open, setOpen] = useState<Open | null>(null);
   const closeSheet = () => setOpen(null);
   const [month, setMonth] = useState<{ y: number; m0: number } | null>(null);
+  // The day whose items show under the month. Until one is tapped it's today, or
+  // nothing when looking at another month.
+  const [picked, setPicked] = useState<string | null>(null);
+  const gridRef = useRef<HTMLElement>(null);
+  const dayRef = useRef<HTMLElement>(null);
   const view = month ?? (today ? { y: +today.slice(0, 4), m0: +today.slice(5, 7) - 1 } : null);
 
   const items = useMemo(() => {
@@ -127,6 +133,23 @@ export function CalendarView() {
   const shiftMonth = (delta: number) => {
     const d = new Date(view.y, view.m0 + delta, 1);
     setMonth({ y: d.getFullYear(), m0: d.getMonth() });
+    setPicked(null);
+  };
+  const day = picked ?? (isThisMonth ? today : null);
+  const pickDay = (iso: string) => {
+    setPicked(iso);
+    // Once the day has rendered: if it's mostly off screen, bring the month to
+    // the top so both are in view together.
+    requestAnimationFrame(() => {
+      const scroller = document.getElementById("app-scroll");
+      if (!scroller || !gridRef.current || !dayRef.current) return;
+      const top = scroller.getBoundingClientRect().top;
+      const dayTop = dayRef.current.getBoundingClientRect().top;
+      const gridTop = gridRef.current.getBoundingClientRect().top;
+      if (dayTop >= top && dayTop <= window.innerHeight - 260) return;
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      scroller.scrollBy({ top: gridTop - top - 8, behavior: calm ? "auto" : "smooth" });
+    });
   };
   // This month's list leads with what's still to come; other months list in full.
   const agenda = isThisMonth ? items.filter((i) => i.endDate >= today) : items;
@@ -141,14 +164,17 @@ export function CalendarView() {
     if (item.kind === "event") setOpen({ kind: "event", id: item.event.id });
     else if (item.kind === "stay") setOpen({ kind: "stay", id: item.stay.id });
     else if (item.kind === "birthday") setOpen({ kind: "person", person: item.person });
-    else setOpen({ kind: "day", day: item.startDate }); // the day sheet lists who
+    else {
+      // "N people at the house": show the first day of it in this view, which lists who.
+      const from = isThisMonth ? today : isoOf(view.y, view.m0, 1);
+      pickDay(item.startDate > from ? item.startDate : from);
+    }
   };
 
   const showHouse = !!house && !hidden.includes("house");
   const openEvent = open?.kind === "event" ? events.events.find((e) => e.id === open.id) : undefined;
   const openStay = open?.kind === "stay" ? stays.find((s) => s.id === open.id) : undefined;
-  const openDay = open?.kind === "day" ? open.day : null;
-  const dayItems = openDay ? onDay(openDay) : [];
+  const dayItems = day ? onDay(day) : [];
 
   return (
     <div className="space-y-4">
@@ -187,7 +213,7 @@ export function CalendarView() {
       )}
 
       {/* ── Month grid ──────────────────────────────────────────────────────── */}
-      <section className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">
+      <section ref={gridRef} className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">
         <div className="flex items-center justify-between p-1.5">
           <button
             onClick={() => shiftMonth(-1)}
@@ -202,7 +228,10 @@ export function CalendarView() {
             </h2>
             {!isThisMonth && (
               <button
-                onClick={() => setMonth(null)}
+                onClick={() => {
+                  setMonth(null);
+                  setPicked(null);
+                }}
                 className="press min-h-9 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary"
               >
                 Today
@@ -234,25 +263,30 @@ export function CalendarView() {
                   decoration (pointer-events-none), so a thumb can't miss. */}
               <div className="grid grid-cols-7">
                 {week.map((iso, c) => {
-                  if (!iso) return <div key={c} className="h-[5.6rem] bg-background/60" />;
+                  if (!iso) return <div key={c} className="h-[3.7rem] bg-background/60" />;
                   const count = onDay(iso).length;
                   return (
                     <button
                       key={c}
-                      onClick={() => setOpen({ kind: "day", day: iso })}
+                      onClick={() => pickDay(iso)}
+                      aria-pressed={iso === day}
                       aria-current={iso === today ? "date" : undefined}
-                      aria-label={`${formatDateLong(iso)}, ${count ? plural(count, "item") : "nothing on"}`}
-                      className="press relative flex h-[5.6rem] flex-col items-center pt-1"
+                      aria-label={`${formatDateLong(iso)}, ${count ? `${count} ${plural(count, "item")}` : "nothing on"}`}
+                      className={`press relative flex h-[3.7rem] flex-col items-center pt-0.5 ${iso === day ? "bg-primary/8" : ""}`}
                     >
                       <span
                         className={`flex h-[1.4rem] w-[1.4rem] items-center justify-center rounded-full text-xs ${
-                          iso === today ? "bg-primary font-bold text-white" : ""
+                          iso === day
+                            ? `font-bold text-white ${iso === today ? "bg-primary" : "bg-foreground"}`
+                            : iso === today
+                              ? "font-bold text-primary ring-1 ring-primary"
+                              : ""
                         }`}
                       >
                         {+iso.slice(8, 10)}
                       </span>
-                      {overflow[c] > 0 && (
-                        <span className="absolute bottom-0 text-[0.6rem] font-semibold leading-4 text-muted">
+                      {overflow[c] > 0 && iso !== day && (
+                        <span className="absolute right-px top-0 text-[0.55rem] font-semibold leading-4 text-muted">
                           +{overflow[c]}
                         </span>
                       )}
@@ -267,7 +301,7 @@ export function CalendarView() {
                     style={{
                       left: `calc(${(b.startCol / 7) * 100}% + ${b.startsHere ? 1 : 0}px)`,
                       width: `calc(${((b.endCol - b.startCol + 1) / 7) * 100}% - ${(b.startsHere ? 1 : 0) + (b.endsHere ? 1 : 0)}px)`,
-                      top: `${1.75 + b.lane * 0.98}rem`,
+                      top: `${1.65 + b.lane * 0.98}rem`,
                     }}
                     className={`absolute h-[0.88rem] overflow-hidden whitespace-nowrap px-1 text-[0.6rem] font-semibold leading-[0.88rem] ${
                       b.startsHere ? "rounded-l" : ""
@@ -284,12 +318,37 @@ export function CalendarView() {
         })}
       </section>
 
-      {/* ── Add ─────────────────────────────────────────────────────────────── */}
+      {/* ── The picked day ──────────────────────────────────────────────────── */}
+      {day && (
+        <section ref={dayRef} className="min-h-32 space-y-3">
+          <h2 aria-live="polite" className="px-0.5 text-base font-bold">
+            {`${day === today ? "Today · " : ""}${formatDayTitle(day)}`}
+          </h2>
+          {events.loading ? (
+            <SkeletonList />
+          ) : (
+            <DayDetails
+              day={day}
+              events={dayItems.flatMap((i) => (i.kind === "event" ? [i.event] : []))}
+              birthdays={dayItems.flatMap((i) => (i.kind === "birthday" ? [i.person] : []))}
+              stays={dayItems.flatMap((i) => (i.kind === "stay" ? [i.stay] : []))}
+              implied={implied}
+              showHouse={showHouse}
+              today={today}
+              onOpenEvent={(id) => setOpen({ kind: "event", id })}
+              onOpenStay={(id) => setOpen({ kind: "stay", id })}
+              onOpenBirthday={(person) => setOpen({ kind: "person", person })}
+            />
+          )}
+        </section>
+      )}
+
+      {/* ── Add (on the picked day) ─────────────────────────────────────────────────────────────── */}
       {canWrite && signedIn && (
         <div className="flex gap-2">
           {house && (
             <button
-              onClick={() => setOpen({ kind: "stayComposer", composer: { mode: "new" } })}
+              onClick={() => setOpen({ kind: "stayComposer", composer: { mode: "new", date: day ?? undefined } })}
               className="press flex-1 rounded-2xl bg-primary/10 py-3 text-sm font-semibold text-primary ring-1 ring-primary/20"
             >
               + Add my stay
@@ -347,27 +406,6 @@ export function CalendarView() {
       </section>
 
       {/* ── Sheets ──────────────────────────────────────────────────────────── */}
-      {openDay && (
-        <DaySheet
-          day={openDay}
-          events={dayItems.flatMap((i) => (i.kind === "event" ? [i.event] : []))}
-          birthdays={dayItems.flatMap((i) => (i.kind === "birthday" ? [i.person] : []))}
-          stays={dayItems.flatMap((i) => (i.kind === "stay" ? [i.stay] : []))}
-          implied={implied}
-          showHouse={showHouse}
-          today={today}
-          onOpenEvent={(id) => setOpen({ kind: "event", id })}
-          onOpenStay={(id) => setOpen({ kind: "stay", id })}
-          onOpenBirthday={(person) => setOpen({ kind: "person", person })}
-          onAdd={
-            showHouse && canWrite
-              ? () => setOpen({ kind: "stayComposer", composer: { mode: "new", date: openDay } })
-              : undefined
-          }
-          onClose={closeSheet}
-        />
-      )}
-
       {openEvent && (
         <EventSheet
           event={openEvent}
@@ -427,6 +465,7 @@ export function CalendarView() {
       {open?.kind === "eventComposer" && (
         <EventComposer
           event={events.events.find((e) => e.id === open.eventId) ?? null}
+          initialDate={day ?? undefined}
           onClose={closeSheet}
           onSaved={() => void events.reload()}
         />
