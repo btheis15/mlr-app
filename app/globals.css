@@ -33,6 +33,10 @@
   --color-campfire: #c2410c; /* burnt orange */
   --color-sun: #b45309; /* golden amber */
   --color-dusk: #6d28d9; /* evening violet */
+  /* Chat: the other person's bubble + quiet round controls, and a reaction pill
+     that includes yours. Opaque, since they overlap other things. */
+  --color-bubble: #e8ebe5;
+  --color-mint: #cfe3d8;
   /* Family Fest heraldic wine — the fest's brand color OUTSIDE .ff-section
      (e.g. the Family Fest tab in the TabBar). Inside .ff-section it's the
      re-declared --color-primary below. */

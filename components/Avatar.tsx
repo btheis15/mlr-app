@@ -12,12 +12,17 @@ function initials(name: string): string {
   );
 }
 
+// Soft per-person colors, so people are easy to tell apart in a busy thread.
+const TINTS = ["bg-primary/15 text-primary", "bg-lake/15 text-lake", "bg-accent/15 text-accent", "bg-dusk/15 text-dusk", "bg-sun/15 text-sun"];
+const tintFor = (id: string) => TINTS[[...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
+
 export function Avatar({
   name,
   url,
   size = 32,
   className = "",
   fallback = "initials",
+  tint,
 }: {
   name: string;
   url?: string | null;
@@ -27,8 +32,10 @@ export function Avatar({
   // lists where the name is the anchor) or a generic person silhouette — the
   // Facebook/X-style "blank profile" used for the top-bar profile button.
   fallback?: "initials" | "icon";
+  /** A stable id (the member's) that picks this person's initials color. */
+  tint?: string | null;
 }) {
-  const cls = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/15 font-bold text-primary ${className}`;
+  const cls = `inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold ${tint ? tintFor(tint) : "bg-primary/15 text-primary"} ${className}`;
   const style = { width: size, height: size, fontSize: Math.round(size * 0.4) };
   if (url) {
     return (

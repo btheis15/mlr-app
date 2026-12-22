@@ -3838,6 +3838,33 @@ becomes a real row on the resort calendar rather than a Meet link.
   has an `eventId`), so an admin can retime, edit, or cancel the auto-queued one,
   or add their own, exactly like any other event reminder.
 
+## The shared chat look (ChatKit)
+
+[`components/ChatKit.tsx`](components/ChatKit.tsx) draws all three chat rooms
+([`CommitteeChat`](components/CommitteeChat.tsx), [`HouseChat`](components/HouseChat.tsx),
+[`EventChat`](components/EventChat.tsx)) in an iOS Messages style. The rooms keep
+their own data, permissions and sending; **change how a chat looks or feels in
+ChatKit, never in one room.**
+
+- Bubbles run together per person with one tail and avatar per run; a centered time
+  mark appears on a new day or after a 45-minute gap. Tap a bubble for its exact time.
+- Press and hold (right-click on a computer) opens reactions + Reply / Copy / Edit /
+  Delete. Swipe right to reply. Reactions sit on the bubble's corner; tap for who.
+- `canRespond` / `canEdit` / `canDelete` on `ChatRow` are how a room says what's
+  allowed (an event room passes `!archived && canPost`). RLS stays the real gate.
+- `useStickToBottom` keeps a room at its newest message while photos load and the
+  keyboard opens. The scroller's **first child must wrap everything in it**.
+- The `+` is a plain button beside a plain always-mounted file input. Keep it so (see
+  the installed-iOS-PWA incident below).
+- [`LinkedText`](components/LinkedText.tsx) renders @mentions and tappable web links
+  for chats, posts and comments. `Avatar`'s `tint` (pass a member id) colors initials.
+  Tokens: `--color-bubble` (gray bubbles), `--color-mint` (your own reaction).
+- ⚠️ Hooks must stay above a room's early returns: both older rooms had a `useMemo`
+  below them, which breaks React's hook order when a room goes from loading to open.
+
+The Family Feed ([`PostsView`](components/PostsView.tsx)) has one slim sticky bar
+(back, title, filter); `onBack` is passed only when it was opened from the list.
+
 ## Quick polls in chat (migration 0149)
 
 An iMessage/Messenger-style poll any member can drop into a **committee or
@@ -4410,7 +4437,7 @@ immediately visible to the poster instead of looking like silent failure.
 
 ## Conversation search (semantic, on-device)
 
-A search box at the **foot of the Feed conversation list** ([`FeedView`](components/FeedView.tsx))
+A search box at the **top of the Feed conversation list**, under the title, ([`FeedView`](components/FeedView.tsx))
 lets a member **search every conversation they can see — by meaning, not exact
 words** ("the plumbing problem upstairs" finds "leak in the second-floor
 bathroom"). It spans the resort **Family Feed** (posts + comments), their

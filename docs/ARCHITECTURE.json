@@ -178,7 +178,7 @@
     },
 
     "components": {
-      "note": "168 components total (grew from 147 since the last pass). Grouped by domain. Shared-UI primitives are the reuse foundation. Chat = HouseChat + CommitteeChat remain separate, though shared HOOKS (useTypingChannel, useCanEditFest) now cross-cut both — full extraction into one shared chat core is still open (see improvementOpportunities W1).",
+      "note": "170 components total (grew from 147 since the last pass). Grouped by domain. Shared-UI primitives are the reuse foundation. Chat = HouseChat + CommitteeChat + EventChat share one look via ChatKit (rows, composer, header, hold menu) and LinkedText; each room still owns its data and permissions (see improvementOpportunities W1).",
       "home": ["ActivePollCard", "BirthdaysCard", "CalloutCard", "CalloutStack", "HomePreFestCards", "HomeQuickActions", "HomeSignInCTA", "HomeSpotlight", "OnThisDayCard", "WeatherCard", "WelcomeCard", "WhosUpNorthCard"],
       "house": ["HouseCalendar", "HouseCalendarScreen", "HouseChat", "HouseHub", "HouseHubCard", "HouseLists", "HouseListsScreen", "HouseStayComposer", "HouseStaySheet", "MjtHouseDuesCard", "MjtHouseDuesScreen"],
       "committees": ["ChatEntryButton", "CommitteeChat", "CommitteeChatRoute", "CommitteeDetail", "CommitteeEmailMembers", "CommitteeJoin", "CommitteeList", "CommitteeMemberContact", "CommitteeMembers", "CommitteeRoster"],
@@ -264,7 +264,7 @@
     },
 
     "chat": {
-      "summary": "The make-or-break feature. Two rooms — HouseChat + CommitteeChat — remain separate components (not yet extracted into one shared core — see improvementOpportunities W1) but now share cross-cutting hooks (useTypingChannel, useCanEditFest). Hosted by FeedView (Feed tab) inside a viewport-pinned, keyboard-aware fixed container with chat-push/chat-pop slide, plus a chat-unmask hold-then-fade cover masking the room-open paint on mobile. Feature-rich: media/reactions/@mentions/replies/24h edit+soft-delete/unread/meeting bar/quick polls, NOW WITH optimistic send + typing indicators + smart scroll.",
+      "summary": "The make-or-break feature. HouseChat, CommitteeChat and EventChat are separate data components drawn by one shared UI kit (ChatKit: iOS Messages style bubbles, hold menu, swipe to reply, composer, header). Hosted by FeedView (Feed tab) inside a viewport-pinned, keyboard-aware fixed container with chat-push/chat-pop slide, plus a chat-unmask hold-then-fade cover masking the room-open paint on mobile. Feature-rich: media/reactions/@mentions/replies/24h edit+soft-delete/unread/meeting bar/quick polls, NOW WITH optimistic send + typing indicators + smart scroll.",
       "dataFlow": {
         "storage": "house_messages / committee_messages (+ _media/_reactions/_mentions) + house_reads/committee_area_reads (room-level read marker only). chat_polls merge into the same timeline client-side.",
         "send": "OPTIMISTIC as of this pass (previously NOT optimistic — CONFIRMED FIXED): instant send, the bubble appears immediately with a spring-in animation, reconciled against the realtime echo. A jump pill handles 'new message while scrolled up'.",
@@ -280,7 +280,7 @@
         "No haptics -> FIXED for Android (lib/haptics.ts), correctly remains a no-op on iOS Safari"
       ],
       "stillOpenOrUnconfirmed": [
-        { "gap": "HouseChat + CommitteeChat are still two near-duplicated components, not a shared chat core", "improvementId": "W1" },
+        { "gap": "HouseChat + CommitteeChat share their UI (ChatKit) but still duplicate data loading and sending", "improvementId": "W1" },
         { "gap": "Every mutation possibly still triggers a broader-than-necessary refetch (incl. the profiles table) — not re-verified this pass", "improvementId": "W3 / E1" },
         { "gap": "No unread divider inside a room confirmed shipped", "improvementId": "P2" },
         { "gap": "No draft persistence per room confirmed shipped", "improvementId": "P4" },
@@ -470,7 +470,7 @@
       { "id": "U13", "title": "In-app action sheet to replace window.confirm", "status": "unconfirmed" }
     ],
     "workflows": [
-      { "id": "W1", "title": "Extract a shared chat core from HouseChat + CommitteeChat", "status": "open (partially mitigated by shared hooks useTypingChannel/useCanEditFest, but the components themselves are still separate)", "why": "Foundational for every remaining chat polish item to land once instead of twice.", "effort": "L", "risk": "med" },
+      { "id": "W1", "title": "Extract a shared chat core from HouseChat + CommitteeChat", "status": "partly shipped (UI shared in ChatKit; data loading and sending still separate)", "why": "Foundational for every remaining chat polish item to land once instead of twice.", "effort": "L", "risk": "med" },
       { "id": "W2", "title": "Optimistic send", "status": "shipped", "why": "Confirmed via CLAUDE.md: 'Chat is optimistic (instant send, spring-in bubbles, smart scroll + jump pill)'." },
       { "id": "W3", "title": "Incremental realtime patching (stop full-array replace + full profiles refetch)", "status": "unconfirmed — do not assume fixed alongside W2/P1", "effort": "L", "risk": "med", "dependsOn": ["W1"] },
       { "id": "W4", "title": "Optimistic reaction toggle", "status": "unconfirmed", "dependsOn": ["W1"] },

@@ -188,6 +188,28 @@ export function formatClock(input: string | number | Date): string {
   return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
+/** A chat's centered time mark, in the two weights it's shown in: "Today" +
+ *  "9:41 AM", then "Monday", then "Fri, Dec 18" (with the year once it's not this one). */
+export function formatChatStamp(input: string | number | Date): { day: string; time: string } {
+  const d = input instanceof Date ? input : new Date(input);
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const daysAgo = Math.round((midnight(new Date()) - midnight(d)) / 86_400_000);
+  const day =
+    daysAgo === 0
+      ? "Today"
+      : daysAgo === 1
+        ? "Yesterday"
+        : daysAgo > 1 && daysAgo < 7
+          ? d.toLocaleDateString(undefined, { weekday: "long" })
+          : d.toLocaleDateString(undefined, {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+            });
+  return { day, time: formatClock(d) };
+}
+
 /**
  * A start–end date range, compact: "Jul 27" (single day), "Jul 27 – 31" (same
  * month), or "Jul 27 – Aug 1" (spanning). Accepts ISO "YYYY-MM-DD" strings,
