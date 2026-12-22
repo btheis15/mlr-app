@@ -27,11 +27,14 @@ export const KINDS: { value: EventKind; label: string }[] = [
 
 export function EventComposer({
   event,
+  initialDate,
   onClose,
   onSaved,
 }: {
   /** The event to edit, or null/undefined to create a new one. */
   event?: ResortEvent | null;
+  /** Start date to pre-fill on a new event (default: today). */
+  initialDate?: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -42,7 +45,7 @@ export function EventComposer({
   const [title, setTitle] = useState(event?.title ?? "");
   const [emoji, setEmoji] = useState(event?.emoji ?? "");
   const [kind, setKind] = useState<EventKind>(event?.kind === "family_fest" ? "custom" : (event?.kind ?? "work_weekend"));
-  const [startDate, setStartDate] = useState(event?.startDate ?? today ?? "");
+  const [startDate, setStartDate] = useState(event?.startDate ?? initialDate ?? today ?? "");
   const [startTime, setStartTime] = useState(event?.startTime ?? "");
   const [endDate, setEndDate] = useState(event?.endDate ?? "");
   const [location, setLocation] = useState(event?.location ?? "");

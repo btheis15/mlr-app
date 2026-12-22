@@ -17,12 +17,12 @@ export function TypingIndicator({ names }: { names: string[] }) {
         ? `${names[0]} and ${names[1]} are typing`
         : "Several people are typing";
   return (
-    <div className="flex items-center gap-2 px-4 py-1 text-xs text-foreground/50" aria-live="polite">
-      <span className="flex items-end gap-0.5" aria-hidden>
+    <div className="flex items-center gap-2 px-3 pt-1.5 text-xs text-faint" aria-live="polite">
+      <span className="flex h-7 items-center gap-1 rounded-full bg-bubble px-2.5" aria-hidden>
         {[0, 0.15, 0.3].map((delay) => (
           <motion.span
             key={delay}
-            className="inline-block h-1.5 w-1.5 rounded-full bg-foreground/40"
+            className="inline-block h-1.5 w-1.5 rounded-full bg-faint"
             animate={{ opacity: [0.3, 1, 0.3], y: [0, -2, 0] }}
             transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut", delay }}
           />

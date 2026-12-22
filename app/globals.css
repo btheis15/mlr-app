@@ -33,6 +33,25 @@
   --color-campfire: #c2410c; /* burnt orange */
   --color-sun: #b45309; /* golden amber */
   --color-dusk: #6d28d9; /* evening violet */
+  /* Chat: the other person's bubble + quiet round controls, and a reaction pill
+     that includes yours. Opaque, since they overlap other things. */
+  --color-bubble: #e8ebe5;
+  --color-mint: #cfe3d8;
+  /* Weather card skies (WeatherCard), top → bottom. Each is deep enough for
+     white text at any size. "ground" is the pine treeline and forecast panel. */
+  --color-sky-clear-top: #17558a;
+  --color-sky-clear-low: #2b769c;
+  --color-sky-cloud-top: #3f5868;
+  --color-sky-cloud-low: #587182;
+  --color-sky-wet-top: #2c4556;
+  --color-sky-wet-low: #456374;
+  --color-sky-night-top: #0f1d3a;
+  --color-sky-night-low: #2b3f69;
+  --color-sky-ground: #0f3b2b;
+  --color-sky-sun: #ffc94d;
+  --color-sky-moon: #f3e9c6;
+  --color-sky-shade: #cbd8e0;
+  --color-sky-drop: #9bdcf5;
   /* Family Fest heraldic wine — the fest's brand color OUTSIDE .ff-section
      (e.g. the Family Fest tab in the TabBar). Inside .ff-section it's the
      re-declared --color-primary below. */

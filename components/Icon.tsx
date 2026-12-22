@@ -19,6 +19,7 @@ export type IconName =
   | "person"
   | "people"
   | "calendar"
+  | "month"
   | "cabin"
   | "hand"
   | "pin"
@@ -26,7 +27,28 @@ export type IconName =
   | "sparkle"
   | "gear"
   | "images"
-  | "question";
+  | "question"
+  | "back"
+  | "down"
+  | "send"
+  | "plus"
+  | "close"
+  | "check"
+  | "more"
+  | "reply"
+  | "copy"
+  | "edit"
+  | "trash"
+  | "file"
+  | "smile"
+  | "comment"
+  | "share"
+  | "camera"
+  | "filter"
+  | "flag"
+  | "search"
+  | "bell-off"
+  | "chevron";
 
 const PATHS: Record<IconName, ReactNode> = {
   // A house: roof, walls, arched door.
@@ -80,6 +102,16 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M3.5 9.6h17" />
       <path d="M8.2 2.8v4" />
       <path d="M15.8 2.8v4" />
+    </>
+  ),
+  // A month page with its days marked (the Calendar tile, next to Events' plain page).
+  month: (
+    <>
+      <rect x="3.5" y="4.8" width="17" height="16.2" rx="2.4" />
+      <path d="M3.5 9.6h17" />
+      <path d="M8.2 2.8v4" />
+      <path d="M15.8 2.8v4" />
+      <path d="M8 13.2h.01M12 13.2h.01M16 13.2h.01M8 17.2h.01M12 17.2h.01M16 17.2h.01" />
     </>
   ),
   // Stacked photos — a framed picture (mountain + sun) with a second frame
@@ -154,6 +186,140 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M9.2 9.1a2.9 2.9 0 0 1 5.6.9c0 1.9-2.8 2.4-2.8 3.6" />
       <path d="M12 17.2h.01" />
+    </>
+  ),
+  // Feed + chat controls.
+  back: (
+    <>
+      <path d="m15 4.5-7.5 7.5 7.5 7.5" />
+    </>
+  ),
+  down: (
+    <>
+      <path d="M12 5v14" />
+      <path d="m6 13 6 6 6-6" />
+    </>
+  ),
+  send: (
+    <>
+      <path d="M12 19V5" />
+      <path d="m6 11 6-6 6 6" />
+    </>
+  ),
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  close: (
+    <>
+      <path d="m6 6 12 12" />
+      <path d="M18 6 6 18" />
+    </>
+  ),
+  check: (
+    <>
+      <path d="m5 12.5 4.5 4.500L19 7.5" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12h.01" />
+      <path d="M12 12h.01" />
+      <path d="M16 12h.01" />
+    </>
+  ),
+  reply: (
+    <>
+      <path d="M9 7 4 12l5 5" />
+      <path d="M4 12h10a6 6 0 0 1 6 6v1" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="9" y="9" width="11" height="12" rx="2" />
+      <path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v.5" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+      <path d="m13.5 6.5 4 4" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16" />
+      <path d="M9 7V4.500h6V7" />
+      <path d="m6 7 1 13.500h10L18 7" />
+      <path d="M10 11v5.5" />
+      <path d="M14 11v5.5" />
+    </>
+  ),
+  file: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5" />
+    </>
+  ),
+  smile: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8.5 14a4.2 4.2 0 0 0 7 0" />
+      <path d="M9 9.500h.01" />
+      <path d="M15 9.500h.01" />
+    </>
+  ),
+  comment: (
+    <>
+      <path d="M20.5 11.500a8 8 0 0 1-8.5 7.8 9.5 9.5 0 0 1-3.5-.700L4 20l1.2-3.800A7.5 7.5 0 0 1 3.5 11.5 8 8 0 0 1 12 3.700a8 8 0 0 1 8.5 7.800Z" />
+    </>
+  ),
+  share: (
+    <>
+      <path d="M12 15V3" />
+      <path d="m7.5 7 4.5-4 4.5 4" />
+      <path d="M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M4 8h3l1.8-3h6.400L17 8h3a1.5 1.5 0 0 1 1.5 1.500V18a1.5 1.5 0 0 1-1.5 1.500H4A1.5 1.5 0 0 1 2.5 18V9.500A1.5 1.5 0 0 1 4 8Z" />
+      <circle cx="12" cy="13.5" r="3.5" />
+    </>
+  ),
+  filter: (
+    <>
+      <path d="M4 7h16" />
+      <path d="M7 12h10" />
+      <path d="M10 17h4" />
+    </>
+  ),
+  flag: (
+    <>
+      <path d="M5 21V4" />
+      <path d="M5 4.500c4-2 7 2 13 0v9c-6 2-9-2-13 0" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </>
+  ),
+  "bell-off": (
+    <>
+      <path d="M8 5.500A6 6 0 0 1 18 9c0 2.5.4 4.2.9 5.3" />
+      <path d="M6.3 8C6 13.8 4 16 4 16h12" />
+      <path d="M10.2 20a2 2 0 0 0 3.6 0" />
+      <path d="m3.5 3.5 17 17" />
+    </>
+  ),
+  chevron: (
+    <>
+      <path d="m9 5 7 7-7 7" />
     </>
   ),
 };

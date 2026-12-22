@@ -6,8 +6,9 @@ import { Icon, type IconName } from "@/components/Icon";
  * default-collapsed accordions ("Communication" and "Around the resort"), which
  * buried People / Committees / Ask for Help / Events / Cabin Stay / Local Places
  * behind an extra tap. Every destination those groups linked to is a big
- * tappable tile here. Row order is Brian's: Events · Committees / People ·
- * Ask for Help / Local Places · Cabin Stay.
+ * tappable tile here. Row order is Brian's: Events · Calendar / Committees ·
+ * People / Ask for Help · Local Places / Cabin Stay · Albums. Keep the count
+ * even so the last row is never half empty.
  *
  * Tagged `data-fit-anchor` so the hero logo sizes to land this grid as the last
  * fully-visible thing above the tab bar (see lib/appLogoFit.ts — the "no
@@ -30,6 +31,7 @@ const ACTIONS: {
   sub: string;
 }[] = [
   { href: "/events", icon: "calendar", tile: "bg-sun/12 text-sun", label: "Events", sub: "RSVP — gatherings & work weekends." },
+  { href: "/calendar", icon: "month", tile: "bg-primary/12 text-primary", label: "Calendar", sub: "Birthdays, events & your house." },
   { href: "/committees", icon: "users", tile: "bg-campfire/12 text-campfire", label: "Committees", sub: "Join a crew — there's a spot for you." },
   { href: "/people", icon: "people", tile: "bg-lake/12 text-lake", label: "People", sub: "Find & contact everyone." },
   { href: "/help-requests", icon: "hand", tile: "bg-primary/12 text-primary", label: "Ask for Help", sub: "Request a hand at the resort." },
@@ -45,7 +47,7 @@ export function HomeQuickActions() {
         <Link
           key={a.href}
           href={a.href}
-          className="press flex min-h-[88px] flex-col justify-center rounded-2xl bg-card p-4 ring-1 ring-border transition-shadow hover:shadow-sm"
+          className="press flex min-h-[88px] flex-col rounded-2xl bg-card p-4 ring-1 ring-border transition-shadow hover:shadow-sm"
         >
           <span
             aria-hidden

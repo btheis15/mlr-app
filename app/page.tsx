@@ -21,9 +21,9 @@ import { OnThisDayCard } from "@/components/OnThisDayCard";
  * Home, organized for a 60–70-person, all-ages, mostly-non-technical crowd:
  *   1) WHAT'S HAPPENING up top, front & center — the Family Fest season spotlight
  *      and the nearest event + RSVP (plus in-season call-outs like dues).
- *   2) QUICK ACTIONS right after — an always-visible grid of the six places
- *      people go (Events · Committees · People · Ask for Help · Local Places ·
- *      Cabin Stay), no accordion to open.
+ *   2) QUICK ACTIONS right after — an always-visible grid of the eight
+ *      places people go (Events · Calendar · Committees · People · Ask for Help ·
+ *      Local Places · Cabin Stay · Albums), no accordion to open.
  *   3) QUIET UTILITIES (install, share, help) tucked at the bottom, out of the way.
  */
 export default function HomePage() {

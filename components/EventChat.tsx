@@ -2,16 +2,26 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { useIdentity } from "@/components/IdentityProvider";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { Avatar } from "@/components/Avatar";
+import {
+  ChatComposer,
+  ChatHeader,
+  ChatRow,
+  ChatStamp,
+  EmptyChat,
+  JumpToLatest,
+  layoutTimeline,
+  replyPreview,
+  useStickToBottom,
+  type ChatMedia,
+  type ChatMember as Member,
+  type ChatMsg as Msg,
+} from "@/components/ChatKit";
+import { MemberSheet } from "@/components/MemberSheet";
 import { Lightbox } from "@/components/Lightbox";
-import { StickerArt } from "@/components/Stickers";
-import { mediaSrc } from "@/lib/mediaToken";
-import { photoUrls, prepareImageForUpload, uploadErrorMessage, uploadToMini } from "@/lib/media";
-import { reactionCounts, toggleReaction } from "@/lib/reactions";
-import { formatClock, formatDayHeading, groupByDay } from "@/lib/format";
+import { prepareImageForUpload, uploadErrorMessage, uploadToMini } from "@/lib/media";
+import { toggleReaction } from "@/lib/reactions";
 import { useDeepLinkFlash, useUrlParam } from "@/lib/hooks";
 import { markEventChatRead } from "@/lib/eventChats";
 
@@ -37,34 +47,8 @@ import { markEventChatRead } from "@/lib/eventChats";
  * days after its event ends.
  */
 
-const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🎉"];
-
 type Access = "loading" | "member" | "none";
 
-interface Member {
-  id: string;
-  name: string;
-  avatarUrl?: string | null;
-}
-interface ChatMedia {
-  url: string;
-  type: "image" | "video" | "sticker" | "gif" | "file";
-  name?: string | null;
-}
-interface Msg {
-  id: string;
-  authorId: string;
-  author: string;
-  authorAvatar?: string | null;
-  text?: string;
-  ts: string;
-  editedAt?: string | null;
-  deletedAt?: string | null;
-  replyToId?: string | null;
-  media: ChatMedia[];
-  reactions: { userId: string; emoji: string }[];
-  mentions: string[];
-}
 interface Pending {
   file: File;
   url: string;
@@ -101,15 +85,19 @@ export function EventChat({
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [trayFor, setTrayFor] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<{ url: string; photos: string[] } | null>(null);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const [memberSheet, setMemberSheet] = useState<Member | null>(null);
+  const [showJump, setShowJump] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const atBottomRef = useRef(true);
+  const prevLenRef = useRef(0);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const objectUrls = useRef<string[]>([]);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   // Deep-link (&m=<id>) scroll-to + flash, same as every other room.
   const deepLinkMsg = useUrlParam("m");
-  useDeepLinkFlash("eventmsg-", deepLinkMsg, messages.length > 0);
+  const flashMsgId = useDeepLinkFlash("eventmsg-", deepLinkMsg, messages.length > 0);
 
   // ⚠️ "View as" is read-only AND content-blind for event chats: an admin
   // previewing a member may confirm they HAVE the room, never read it. FeedView
@@ -257,9 +245,25 @@ export function EventChat({
     if (access === "member" && !previewAsId) void markEventChatRead(eventId);
   }, [access, eventId, messages.length, previewAsId]);
 
+  // Open at the newest message (unless a deep link is about to place us), follow
+  // new ones only when already at the bottom, and otherwise offer a jump button.
+  const toBottom = (smooth: boolean) => {
+    const sc = scrollRef.current;
+    if (sc) sc.scrollTo({ top: sc.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  };
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
+    const prev = prevLenRef.current;
+    prevLenRef.current = messages.length;
+    if (messages.length <= prev) return;
+    if (prev === 0) {
+      if (deepLinkMsg) atBottomRef.current = false;
+      else toBottom(false);
+    } else if (atBottomRef.current || messages[messages.length - 1].authorId === uid) toBottom(true);
+    else setShowJump(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length]);
+
+  useStickToBottom(scrollRef, atBottomRef, access);
 
   const canSend =
     !archived &&
@@ -385,7 +389,6 @@ export function EventChat({
     // A reaction reads to the room as a participant, so it needs the same RSVP
     // as a message (0217 gates it in RLS too — this just avoids offering it).
     if (!uid || previewAsId || archived || !canPost) return;
-    setTrayFor(null);
     const msg = messages.find((m) => m.id === messageId);
     // One reaction per member per message (the PK), so "current" is whatever
     // they already have on it — passing it is what makes a second tap remove.
@@ -415,7 +418,7 @@ export function EventChat({
   };
 
   const remove = async (id: string) => {
-    if (!supabase) return;
+    if (!supabase || !window.confirm("Delete this message? It'll show as “message deleted”.")) return;
     await supabase.from("event_chat_messages").update({ deleted_at: new Date().toISOString() }).eq("id", id);
     await load();
   };
@@ -435,9 +438,11 @@ export function EventChat({
   }
   if (access === "loading") {
     return (
-      <div className="space-y-3 pt-1">
-        <Back onBack={onBack} />
-        <div className="h-24 animate-pulse rounded-2xl bg-card" />
+      <div className="flex h-full flex-col">
+        <ChatHeader emoji={emoji} title={title} subtitle={when} backLabel="Feed" onBack={onBack} />
+        <div className="flex flex-1 items-center justify-center">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-border border-t-primary" aria-label="Loading" />
+        </div>
       </div>
     );
   }
@@ -451,143 +456,72 @@ export function EventChat({
     );
   }
 
-  const days = groupByDay(messages, (m) => m.ts);
+  const rows = layoutTimeline(messages, (m) => ({ ts: m.ts, authorId: m.authorId }));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col pt-1">
-      <div className="flex items-center gap-2 pb-2">
-        <Back onBack={onBack} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">
-            {emoji ? `${emoji} ` : ""}
-            {title}
-          </p>
-          <p className="truncate text-xs text-muted">
-            {archived ? "Archived · read-only" : when || "Everyone going"}
-          </p>
-        </div>
-      </div>
+    <div className="flex h-full min-h-0 flex-col">
+      <ChatHeader emoji={emoji} title={title} subtitle={archived ? "Archived · read-only" : when || "Everyone going"} backLabel="Feed" onBack={onBack} />
 
-      {/* Why this room exists, stated once at the top of an empty thread. */}
-      {messages.length === 0 && (
-        <div className="mb-3 rounded-2xl bg-primary/10 p-4 text-xs text-muted">
-          <p className="font-semibold text-foreground">Just the people going</p>
-          <p className="mt-1">
-            Everyone who RSVP&apos;d Going or Maybe is here — anyone who RSVPs later joins
-            automatically and can read the whole conversation. Use this for the details that
-            only matter to the people coming, so the Family Feed stays for everyone.
-          </p>
-        </div>
-      )}
-
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-3">
-        {days.map(({ day, items }) => (
-          <div key={day} className="space-y-2">
-            <p className="py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-faint">
-              {formatDayHeading(day)}
-            </p>
-            {items.map((m) => {
-              const parent = m.replyToId ? messages.find((x) => x.id === m.replyToId) : null;
-              const mine = m.authorId === uid;
-              const counts = reactionCounts(m.reactions);
-              const photos = photoUrls(m.media);
-              return (
-                <motion.div
-                  key={m.id}
-                  id={`eventmsg-${m.id}`}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 34 }}
-                  className={`flex gap-2 ${mine ? "flex-row-reverse" : ""}`}
-                >
-                  <Avatar name={m.author} url={m.authorAvatar ?? undefined} size={28} />
-                  <div className={`min-w-0 max-w-[78%] ${mine ? "items-end text-right" : ""}`}>
-                    {!mine && <p className="mb-0.5 text-[11px] font-semibold text-muted">{m.author}</p>}
-                    {m.deletedAt ? (
-                      <p className="rounded-2xl bg-card px-3 py-2 text-xs italic text-faint">message deleted</p>
-                    ) : (
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        onDoubleClick={() => !archived && canPost && setTrayFor(trayFor === m.id ? null : m.id)}
-                        className={`rounded-2xl px-3 py-2 text-left text-sm ${mine ? "bg-primary text-white" : "bg-card"}`}
-                      >
-                        {parent && (
-                          <p className={`mb-1 truncate border-l-2 pl-2 text-[11px] ${mine ? "border-white/40 text-white/70" : "border-border text-muted"}`}>
-                            {parent.author}: {parent.text || "attachment"}
-                          </p>
-                        )}
-                        {m.media.map((md) =>
-                          md.type === "sticker" ? (
-                            <StickerArt key={md.url} id={md.url} className="my-1 h-24 w-24" />
-                          ) : md.type === "video" ? (
-                            <video key={md.url} src={mediaSrc(md.url)} controls className="my-1 max-h-72 w-full rounded-xl" />
-                          ) : md.type === "file" ? (
-                            <a key={md.url} href={mediaSrc(md.url)} target="_blank" rel="noreferrer" className="my-1 block truncate rounded-xl bg-black/10 px-2 py-1 text-xs underline">
-                              📎 {md.name || "File"}
-                            </a>
-                          ) : (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              key={md.url}
-                              src={mediaSrc(md.url)}
-                              alt=""
-                              onClick={() => setLightbox({ url: md.url, photos })}
-                              className="my-1 max-h-72 w-full cursor-pointer rounded-xl object-cover"
-                            />
-                          ),
-                        )}
-                        {m.text && <MentionText text={m.text} mentions={m.mentions} members={members} />}
-                        <p className={`mt-0.5 text-[10px] ${mine ? "text-white/60" : "text-faint"}`}>
-                          {formatClock(m.ts)}
-                          {m.editedAt ? " · edited" : ""}
-                        </p>
-                      </div>
-                    )}
-                    {counts.length > 0 && (
-                      <div className={`mt-1 flex flex-wrap gap-1 ${mine ? "justify-end" : ""}`}>
-                        {counts.map(([emoji, n]) => (
-                          <button
-                            key={emoji}
-                            type="button"
-                            onClick={() => void react(m.id, emoji)}
-                            className="press rounded-full bg-card px-1.5 text-[11px] ring-1 ring-border"
-                          >
-                            {emoji} {n}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {trayFor === m.id && (
-                      <div className={`mt-1 flex flex-wrap gap-1 ${mine ? "justify-end" : ""}`}>
-                        {REACTIONS.map((e) => (
-                          <button key={e} type="button" onClick={() => void react(m.id, e)} className="press rounded-full bg-card px-1.5 py-0.5 text-sm ring-1 ring-border">
-                            {e}
-                          </button>
-                        ))}
-                        <button type="button" onClick={() => { setReplyTo(m); setTrayFor(null); }} className="press rounded-full bg-card px-2 py-0.5 text-[11px] ring-1 ring-border">
-                          Reply
-                        </button>
-                        {mine && !m.deletedAt && (
-                          <button type="button" onClick={() => void remove(m.id)} className="press rounded-full bg-card px-2 py-0.5 text-[11px] text-accent ring-1 ring-border">
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </motion.div>
-              );
-            })}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollRef}
+          onScroll={(e) => {
+            const sc = e.currentTarget;
+            atBottomRef.current = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+            if (atBottomRef.current) setShowJump(false);
+          }}
+          className="h-full overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-3"
+        >
+          <div>
+          {/* Why this room exists, stated once at the top of an empty thread. */}
+          {messages.length === 0 && (
+            <EmptyChat emoji={emoji || "📅"} title="Just the people going">
+              Everyone who RSVP&apos;d Going or Maybe is here. Anyone who RSVPs later joins
+              automatically and can read the whole conversation. Use this for the details that
+              only matter to the people coming, so the Family Feed stays for everyone.
+            </EmptyChat>
+          )}
+          {rows.map(({ item: m, stamp, first, last }) => (
+            <div key={m.id}>
+              {stamp && <ChatStamp ts={stamp} />}
+              <ChatRow
+                domId={`eventmsg-${m.id}`}
+                m={m}
+                mine={m.authorId === uid}
+                first={first}
+                last={last}
+                uid={uid}
+                reply={messages.find((x) => x.id === m.replyToId)}
+                members={members}
+                flash={flashMsgId === m.id}
+                canRespond={!archived && canPost}
+                canDelete={!archived && canPost && m.authorId === uid}
+                onReact={(e) => void react(m.id, e)}
+                onReply={() => {
+                  setReplyTo(m);
+                  requestAnimationFrame(() => textareaRef.current?.focus());
+                }}
+                onDelete={() => void remove(m.id)}
+                onOpenMember={setMemberSheet}
+                onOpenPhoto={(url, photos) => setLightbox({ url, photos })}
+                onJumpToReply={(id) => document.getElementById(`eventmsg-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+              />
+            </div>
+          ))}
           </div>
-        ))}
-        <div ref={bottomRef} />
+        </div>
+        {showJump && (
+          <JumpToLatest
+            onClick={() => {
+              setShowJump(false);
+              toBottom(true);
+            }}
+          />
+        )}
       </div>
-
-      {status && <p className="pb-2 text-xs text-accent">{status}</p>}
 
       {archived ? (
-        <div className="rounded-2xl bg-card p-3 text-center text-xs text-muted">
+        <div className="shrink-0 border-t border-border/70 px-4 py-3 text-center text-xs text-muted">
           🗄️ This chat is archived — you can still read everything, but nobody can post.
         </div>
       ) : !canPost ? (
@@ -595,7 +529,7 @@ export function EventChat({
            haven't said whether you're coming. ⚠️ Per Brian, this prompt asks for
            GOING only — a Maybe also gets you in, but there's no reason to
            advertise that here. */
-        <div className="rounded-2xl bg-primary/10 p-4 text-center">
+        <div className="shrink-0 border-t border-border/70 bg-primary/10 p-4 text-center">
           <p className="text-sm font-semibold">Say you&apos;re going to join in</p>
           <p className="mx-auto mt-1 max-w-xs text-xs text-muted">
             You can read along because you&apos;re helping run this one. RSVP that you&apos;re
@@ -609,112 +543,42 @@ export function EventChat({
           </Link>
         </div>
       ) : (
-        <div className="space-y-2 pb-2">
-          {replyTo && (
-            <div className="flex items-center gap-2 rounded-xl bg-card px-3 py-1.5 text-xs">
-              <span className="min-w-0 flex-1 truncate text-muted">
-                Replying to {replyTo.author}: {replyTo.text || "attachment"}
-              </span>
-              <button type="button" onClick={() => setReplyTo(null)} className="press text-faint">✕</button>
-            </div>
-          )}
-          {pending.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {pending.map((p, i) => (
-                <span key={p.url} className="relative">
-                  {p.type === "image" ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.url} alt="" className="h-14 w-14 rounded-lg object-cover" />
-                  ) : (
-                    <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-card text-xs">
-                      {p.type === "video" ? "🎬" : "📎"}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setPending((prev) => prev.filter((_, j) => j !== i))}
-                    className="press absolute -right-1 -top-1 rounded-full bg-foreground/70 px-1 text-[10px] text-white"
-                  >
-                    ✕
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          <div className="flex items-end gap-2">
-            {/* ⚠️ A plain, always-mounted input next to a plain button — NEVER
-                behind a popup menu. See CLAUDE.md's installed-iOS-PWA incident:
-                triggering a file input from inside a popup silently delivers
-                nothing in a standalone PWA. */}
-            <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} />
-            <button type="button" onClick={() => fileRef.current?.click()} aria-label="Attach" className="press shrink-0 rounded-full bg-card px-3 py-2 text-lg leading-none ring-1 ring-border">
-              +
-            </button>
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={1}
-              placeholder="Message everyone going…"
-              className="min-h-[40px] flex-1 resize-none rounded-2xl bg-card px-3 py-2 text-sm outline-none ring-1 ring-border"
-            />
-            <button
-              type="button"
-              onClick={() => void send()}
-              disabled={!canSend}
-              className="press shrink-0 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
-            >
-              {sending ? "…" : "Send"}
-            </button>
-          </div>
-        </div>
+        <ChatComposer
+          text={text}
+          onText={setText}
+          onSend={() => void send()}
+          canSend={canSend}
+          sending={sending}
+          placeholder="Message everyone going"
+          textareaRef={textareaRef}
+          fileRef={fileRef}
+          onPick={(e) => {
+            pickFiles(e.target.files);
+            e.target.value = "";
+          }}
+          pending={pending}
+          onRemovePending={(i) => setPending((prev) => prev.filter((_, j) => j !== i))}
+          reply={replyTo && { name: replyTo.authorId === uid ? "yourself" : replyTo.author, preview: replyPreview(replyTo) }}
+          onCancelContext={() => setReplyTo(null)}
+          status={status}
+        />
       )}
 
-      {lightbox && <Lightbox url={lightbox.url} photos={lightbox.photos} onClose={() => setLightbox(null)} />}
+      {lightbox && <Lightbox key={lightbox.url} url={lightbox.url} photos={lightbox.photos} onClose={() => setLightbox(null)} z="z-[55]" />}
+      {memberSheet && (
+        <MemberSheet key={memberSheet.id} id={memberSheet.id} name={memberSheet.name} avatarUrl={memberSheet.avatarUrl} onClose={() => setMemberSheet(null)} />
+      )}
     </div>
-  );
-}
-
-function Back({ onBack }: { onBack: () => void }) {
-  return (
-    <button type="button" onClick={onBack} className="press shrink-0 rounded-full bg-card px-3 py-1.5 text-xs font-semibold ring-1 ring-border">
-      ‹ Feed
-    </button>
   );
 }
 
 function Locked({ onBack, title, body }: { onBack: () => void; title: string; body: string }) {
   return (
-    <div className="space-y-3 pt-1">
-      <Back onBack={onBack} />
-      <div className="rounded-2xl bg-card p-5 text-center">
-        <p className="text-2xl">🔒</p>
-        <p className="mt-2 text-sm font-semibold">{title}</p>
-        <p className="mt-1 text-xs text-muted">{body}</p>
-      </div>
+    <div className="flex h-full flex-col">
+      <ChatHeader title={title} backLabel="Feed" onBack={onBack} />
+      <EmptyChat emoji="🔒" title={title}>
+        {body}
+      </EmptyChat>
     </div>
-  );
-}
-
-/** @name highlighting. Local by convention — PostsView and WorkItemSheet each
- *  carry their own copy rather than sharing one. */
-function MentionText({ text, mentions, members }: { text: string; mentions: string[]; members: Member[] }) {
-  if (!mentions.length) return <span className="whitespace-pre-wrap break-words">{text}</span>;
-  const names = members.filter((m) => mentions.includes(m.id)).map((m) => m.name).sort((a, b) => b.length - a.length);
-  const parts: (string | { name: string })[] = [text];
-  for (const name of names) {
-    for (let i = 0; i < parts.length; i++) {
-      const chunk = parts[i];
-      if (typeof chunk !== "string") continue;
-      const at = chunk.indexOf(`@${name}`);
-      if (at < 0) continue;
-      parts.splice(i, 1, chunk.slice(0, at), { name }, chunk.slice(at + name.length + 1));
-    }
-  }
-  return (
-    <span className="whitespace-pre-wrap break-words">
-      {parts.map((p, i) =>
-        typeof p === "string" ? p : <span key={i} className="font-semibold text-primary">@{p.name}</span>,
-      )}
-    </span>
   );
 }

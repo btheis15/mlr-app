@@ -2,6 +2,7 @@
 
 import { useIdentity } from "@/components/IdentityProvider";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { birthdayInYear } from "@/lib/calendar";
 import { useCachedResource } from "@/lib/swrCache";
 
 const WINDOW_DAYS = 14;
@@ -19,29 +20,16 @@ interface ProfileRow {
   birthday: string | null;
 }
 
-/**
- * Days from local midnight `today` to the next occurrence of a "YYYY-MM-DD"
- * birthday, year-agnostic (wraps to next year once this year's date has
- * passed). Feb-29 birthdays fall back to Feb 28 in a non-leap target year (so
- * they're never silently skipped) — mirrors media-server/birthday-notifier.js.
- * Returns null for an unparseable value.
- */
+/** Days from `today` to the next occurrence of a birthday, year-agnostic (wraps
+ *  to next year once this year's date has passed). Null if unparseable. */
 function daysUntilBirthday(birthday: string, today: Date): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(birthday.trim());
-  if (!m) return null;
-  const mo = Number(m[2]);
-  const d = Number(m[3]);
-  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
-  const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-  const dayFor = (y: number) => (mo === 2 && d === 29 && !isLeap(y) ? 28 : d);
-  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  let y = today.getFullYear();
-  let next = new Date(y, mo - 1, dayFor(y)).getTime();
-  if (next < t0) {
-    y += 1;
-    next = new Date(y, mo - 1, dayFor(y)).getTime();
-  }
-  return Math.round((next - t0) / 86_400_000);
+  const y = today.getFullYear();
+  const todayIso = localDayKey(today);
+  let next = birthdayInYear(birthday, y);
+  if (next && next < todayIso) next = birthdayInYear(birthday, y + 1);
+  if (!next) return null;
+  const at = (iso: string) => new Date(`${iso}T00:00:00`).getTime();
+  return Math.round((at(next) - at(todayIso)) / 86_400_000);
 }
 
 /**

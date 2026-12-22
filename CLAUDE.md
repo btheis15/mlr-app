@@ -75,9 +75,10 @@ seams**.
 
 | Route | File | Status |
 |---|---|---|
-| `/` | [`app/page.tsx`](app/page.tsx) | Home — **kept lean**, in priority order: `WelcomeCard`/`HomeSignInCTA`, the Family Fest spotlight **call-out stack** ([`HomeSpotlight`](components/HomeSpotlight.tsx) → [`CalloutStack`](components/CalloutStack.tsx): the [`FamilyFestSpotlight`](components/FamilyFestSpotlight.tsx) is the permanent base, temporary call-outs stack on top as swipe-away cards — see **Home call-out stack**), nearest-event spotlight + RSVP ([`UpcomingEvents`](components/UpcomingEvents.tsx)), the collapsed-by-default [`WorkChecklist`](components/WorkChecklist.tsx), the always-visible **quick actions grid** ([`HomeQuickActions`](components/HomeQuickActions.tsx) — Events · Committees · People · Ask for Help · Local Places · Cabin Stay), self-hiding **garnish cards** ([`WeatherCard`](components/WeatherCard.tsx) · [`WhosUpNorthCard`](components/WhosUpNorthCard.tsx) · [`ActivePollCard`](components/ActivePollCard.tsx) · [`BirthdaysCard`](components/BirthdaysCard.tsx) — see **Home delight cards**), [`HouseHubCard`](components/HouseHubCard.tsx), the admin-only [`AdminDashboardCard`](components/AdminDashboardCard.tsx) (a fast `/admin` entry point right under it — see **Admin dashboard**), [`OnThisDayCard`](components/OnThisDayCard.tsx), an "App & help" group, one-line heritage |
+| `/` | [`app/page.tsx`](app/page.tsx) | Home — **kept lean**, in priority order: `WelcomeCard`/`HomeSignInCTA`, the Family Fest spotlight **call-out stack** ([`HomeSpotlight`](components/HomeSpotlight.tsx) → [`CalloutStack`](components/CalloutStack.tsx): the [`FamilyFestSpotlight`](components/FamilyFestSpotlight.tsx) is the permanent base, temporary call-outs stack on top as swipe-away cards — see **Home call-out stack**), nearest-event spotlight + RSVP ([`UpcomingEvents`](components/UpcomingEvents.tsx)), the collapsed-by-default [`WorkChecklist`](components/WorkChecklist.tsx), the always-visible **quick actions grid** ([`HomeQuickActions`](components/HomeQuickActions.tsx) — Events · Calendar · Committees · People · Ask for Help · Local Places · Cabin Stay · Albums), self-hiding **garnish cards** ([`WeatherCard`](components/WeatherCard.tsx) · [`WhosUpNorthCard`](components/WhosUpNorthCard.tsx) · [`ActivePollCard`](components/ActivePollCard.tsx) · [`BirthdaysCard`](components/BirthdaysCard.tsx) — see **Home delight cards**), [`HouseHubCard`](components/HouseHubCard.tsx), the admin-only [`AdminDashboardCard`](components/AdminDashboardCard.tsx) (a fast `/admin` entry point right under it — see **Admin dashboard**), [`OnThisDayCard`](components/OnThisDayCard.tsx), an "App & help" group, one-line heritage |
 | `/family-fest` | [`app/family-fest/`](app/family-fest/) | **Family Fest section** (its own `.ff-section` theme + [`FamilyFestNav`](components/FamilyFestNav.tsx) sticky sub-nav). Overview ([`page.tsx`](app/family-fest/page.tsx): poster + [`FestStatus`](components/FestStatus.tsx) + next-up + [`FestWeek`](components/FestWeek.tsx) accordion — the full week, including **anytime events** in an "Anytime all week" group (the old separate "activities" were merged into anytime `fest_schedule_items`, migration 0141) — hidden once the fest is `concluded`, since the finished week moves to Past Years) · `past` (**Past Years** — the archive of finished fests, `?year=<yyyy>`; see **Fest years: the archive & starting fresh**) · `dinners` (index page reads like a weekly menu — day, serving time, the menu, head chef, and houses on crew, one scrollable list, no tap-to-expand and no click-through; deliberately omits the crew-prep time/location, which only the crew needs — still editable, just not shown to every reader. Edit opens from an always-visible Edit button. The standalone `dinners/[id]` detail route still exists (kept for any direct/deep link, and still shows the full logistics) but nothing in the app links to it anymore) · `pay` ([`PayView`](components/PayView.tsx)). The nav hides on the editor surfaces (`/family-fest/planner`, `/family-fest/master`) |
 | `/posts` | [`app/posts/page.tsx`](app/posts/page.tsx) | **Feed** tab — the resort-wide Posts feed plus a live chat for each committee/house you're in, switchable by pills, no overlay ([`FeedView`](components/FeedView.tsx) wrapping [`PostsView`](components/PostsView.tsx)/[`CommitteeChat`](components/CommitteeChat.tsx)/[`HouseChat`](components/HouseChat.tsx)). Members-only (`SignInWall`) |
+| `/calendar` | [`app/calendar/page.tsx`](app/calendar/page.tsx) | **Calendar** — birthdays, MLR events and your own house on one month view, each switchable on/off ([`CalendarView`](components/CalendarView.tsx)). Not a tab — reached from the Calendar tile in [`HomeQuickActions`](components/HomeQuickActions.tsx). See **Calendar** |
 | `/polls` | [`app/polls/page.tsx`](app/polls/page.tsx) | **Polls** — the family's voting booth ([`PollsView`](components/PollsView.tsx) + [`PollComposer`](components/PollComposer.tsx)); any signed-in member can ask a question, one changeable vote each. Members-only (`SignInWall`). Not a tab — reached from the Home [`ActivePollCard`](components/ActivePollCard.tsx) when a poll is open, or `/polls` directly. See **Family polls** |
 | `/admin` | [`app/admin/page.tsx`](app/admin/page.tsx) | **Admin dashboard** — the front door for admin tools (9 cards + a Family Fest Planner link), gated by [`AdminGuard`](app/admin/AdminGuard.tsx). Not a tab — reached from Profile, or the [`AdminDashboardCard`](components/AdminDashboardCard.tsx) on Home. See **Admin dashboard** |
 
@@ -2891,10 +2892,15 @@ Below the quick-actions grid, Home carries a run of light, **self-hiding
 garnish cards** — each renders nothing when it has nothing to say (guest, no
 data, table not migrated yet), so Home never grows an empty box:
 
-- [`WeatherCard`](components/WeatherCard.tsx) — today's temp + forecast for the
-  lake, from **Open-Meteo** (no API key), fixed lat/long for Tomahawk, WI,
-  cached via the shared SWR cache (`mlr.cache.v1.weather`, localStorage,
-  30-minute TTL).
+- [`WeatherCard`](components/WeatherCard.tsx) — first thing on Home: a sky that
+  matches the weather and time of day over a pine treeline, with the temperature
+  and today's high/low; tap for feels-like / wind / next sunrise or sunset, 12
+  hours and six days. From **Open-Meteo** (no API key), fixed lat/long for
+  Tomahawk, WI, cached via the shared SWR cache (`mlr.cache.v1.weather.v2`,
+  localStorage, 30-minute TTL). ⚠️ Bump that key when `WeatherSnapshot` changes
+  shape, or old phones seed the card with data it can't draw. Pictures and
+  wording live in [`WeatherGlyph`](components/WeatherGlyph.tsx); colors are the
+  `--color-sky-*` tokens, all deep enough for white text.
 - [`WhosUpNorthCard`](components/WhosUpNorthCard.tsx) — members-only strip of
   who's at the resort *today*, reusing Ask-for-Help's presence rule (going to
   an event within its ±2-day window, or an approved cabin stay covering today)
@@ -3515,6 +3521,33 @@ it is visual, not a paragraph nobody reads.
   is admin-only, so a member-created event's ping would need a new kind + push
   wiring).
 
+## Calendar
+
+`/calendar` (a Home tile beside Events, not a tab; [`CalendarView`](components/CalendarView.tsx), model in
+[`lib/calendar.ts`](lib/calendar.ts)) puts three **layers** on one labeled month
+grid plus a list for the month: **MLR events** (`useEvents`, incl. each Family
+Fest year), **the viewer's own house** (`useHouseCalendar` stays + RSVP-derived
+housemates) and **birthdays** (`profiles.birthday`). No migration, no data of its
+own; every tap opens the existing `EventSheet` / `HouseStaySheet` / `MemberSheet`.
+
+- **Tapping a day shows it inline under the month** (Apple Calendar style), not in
+  a sheet: the day is highlighted, today is picked by default, and the add buttons
+  pre-fill the picked date. Rows hold two bars so month + day fit one phone screen.
+  The House calendar still uses a slide-up `DaySheet`; both render `DayDetails`.
+- **Month / List switch** at the top. List is every upcoming item grouped by month
+  (each birthday once, its next one; events as far out as they go), honours the same
+  filters, and is never the default or remembered.
+- **Filters** are chips; the choice is stored per member **on the device**
+  (`mlr.calendar.hidden.<uid>`, outside `mlr.cache.*` so sign-out keeps it). It
+  stores what's HIDDEN, so a new layer starts visible. "View as" never saves.
+- Guests see MLR events only; the house chip hides for anyone not in a house.
+- **Shared with the House calendar, don't re-derive:** `DayDetails` (exported from
+  [`HouseCalendar`](components/HouseCalendar.tsx)), `useImpliedStays`
+  ([`lib/hooks.ts`](lib/hooks.ts)) and the month-grid helpers. `birthdayInYear()`
+  is also what Home's `BirthdaysCard` uses (Feb 29 → Feb 28 off leap years).
+- Private activities, cabin bookings and meetings are not layers yet.
+- 📱 **No iOS parity yet**; web only.
+
 ## Ask for Help
 
 A member who's **at the resort** posts a short request for a hand (moving logs,
@@ -3809,6 +3842,33 @@ becomes a real row on the resort calendar rather than a Meet link.
   an "Only remind people who haven't confirmed yet" checkbox (shown whenever it
   has an `eventId`), so an admin can retime, edit, or cancel the auto-queued one,
   or add their own, exactly like any other event reminder.
+
+## The shared chat look (ChatKit)
+
+[`components/ChatKit.tsx`](components/ChatKit.tsx) draws all three chat rooms
+([`CommitteeChat`](components/CommitteeChat.tsx), [`HouseChat`](components/HouseChat.tsx),
+[`EventChat`](components/EventChat.tsx)) in an iOS Messages style. The rooms keep
+their own data, permissions and sending; **change how a chat looks or feels in
+ChatKit, never in one room.**
+
+- Bubbles run together per person with one tail and avatar per run; a centered time
+  mark appears on a new day or after a 45-minute gap. Tap a bubble for its exact time.
+- Press and hold (right-click on a computer) opens reactions + Reply / Copy / Edit /
+  Delete. Swipe right to reply. Reactions sit on the bubble's corner; tap for who.
+- `canRespond` / `canEdit` / `canDelete` on `ChatRow` are how a room says what's
+  allowed (an event room passes `!archived && canPost`). RLS stays the real gate.
+- `useStickToBottom` keeps a room at its newest message while photos load and the
+  keyboard opens. The scroller's **first child must wrap everything in it**.
+- The `+` is a plain button beside a plain always-mounted file input. Keep it so (see
+  the installed-iOS-PWA incident below).
+- [`LinkedText`](components/LinkedText.tsx) renders @mentions and tappable web links
+  for chats, posts and comments. `Avatar`'s `tint` (pass a member id) colors initials.
+  Tokens: `--color-bubble` (gray bubbles), `--color-mint` (your own reaction).
+- ⚠️ Hooks must stay above a room's early returns: both older rooms had a `useMemo`
+  below them, which breaks React's hook order when a room goes from loading to open.
+
+The Family Feed ([`PostsView`](components/PostsView.tsx)) has one slim sticky bar
+(back, title, filter); `onBack` is passed only when it was opened from the list.
 
 ## Quick polls in chat (migration 0149)
 
@@ -4382,7 +4442,7 @@ immediately visible to the poster instead of looking like silent failure.
 
 ## Conversation search (semantic, on-device)
 
-A search box at the **foot of the Feed conversation list** ([`FeedView`](components/FeedView.tsx))
+A search box at the **top of the Feed conversation list**, under the title, ([`FeedView`](components/FeedView.tsx))
 lets a member **search every conversation they can see — by meaning, not exact
 words** ("the plumbing problem upstairs" finds "leak in the second-floor
 bathroom"). It spans the resort **Family Feed** (posts + comments), their

@@ -6,12 +6,14 @@ import { FAMILY_FEST } from "@/lib/data";
 import { useIdentity } from "@/components/IdentityProvider";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { readPersisted, writePersisted } from "@/lib/swrCache";
-import { dayKey, formatDayHeading, formatClock, timeAgo, toDatetimeLocal, groupByDay } from "@/lib/format";
+import { plural, dayKey, formatDayHeading, formatClock, timeAgo, toDatetimeLocal, groupByDay } from "@/lib/format";
 import { uploadToMini, prepareImageForUpload, capturedAtForFile, moderatePostText, photoUrls, uploadErrorMessage, describeFailedUploads, type CapturedAtSource } from "@/lib/media";
 import { fetchDropBoxes, addDropBoxMedia, type DropBox } from "@/lib/dropBoxes";
 import { useMediaPicker, useDebouncedCallback, useSheetDismiss, useUrlParam, useDeepLinkFlash } from "@/lib/hooks";
 import { toggleReaction, reactionCounts } from "@/lib/reactions";
 import { Avatar } from "@/components/Avatar";
+import { Icon } from "@/components/Icon";
+import { LinkedText } from "@/components/LinkedText";
 import { MemberSheet } from "@/components/MemberSheet";
 import { Lightbox } from "@/components/Lightbox";
 import { ReportButton } from "@/components/ReportButton";
@@ -185,7 +187,7 @@ function matchesName(name: string, query: string): boolean {
  * reactions, all live via Supabase. Names/tags resolve from a separate profiles
  * query (no PostgREST embed) so an ambiguous relationship can't blank the feed.
  */
-export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHeading?: boolean }) {
+export function PostsView({ seed, onBack }: { seed: Post[]; onBack?: () => void }) {
   const { user, userId, isAdmin, promptSignIn } = useIdentity();
   const configured = isSupabaseConfigured;
 
@@ -945,29 +947,31 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
   const monthLabel = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
   return (
-    <div className="space-y-3 pt-1">
-      {/* One tidy row: the title (only when FeedView isn't already labelling this
-          view via its "Family Feed" row, so we never double up) and a single
-          Filter button on the right — the filters/tagging controls used to be
-          three stacked rows always taking up space; they now collapse behind
-          this one button. */}
-      {(showHeading || (configured && user)) && (
-        <header className="flex items-center gap-3">
-          {showHeading && <h1 className="text-2xl font-bold tracking-tight">Family Feed</h1>}
-          {configured && user && (
-            <button
-              type="button"
-              onClick={() => setFiltersOpen((o) => !o)}
-              aria-expanded={filtersOpen}
-              className={`press ml-auto inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ${
-                filterTaggedMe || jump ? "bg-primary/10 text-primary ring-primary/20" : "bg-card text-foreground/60 ring-border"
-              }`}
-            >
-              🔍 Filter{filterTaggedMe || jump ? " •" : ""}
-            </button>
-          )}
-        </header>
-      )}
+    <div className="space-y-3">
+      {/* One slim bar: back, title, filter. It sticks so Back is always in reach
+          on a long feed. These used to be two separate rows plus padding, which
+          left a big empty band at the top of the screen. */}
+      <header className="sticky top-[var(--band-h)] z-30 -mx-4 flex min-h-12 items-center bg-background/60 px-1.5 backdrop-blur-lg">
+        {onBack ? (
+          <button type="button" onClick={onBack} aria-label="Back to Feed" className="press flex h-11 w-11 shrink-0 items-center justify-center text-primary">
+            <Icon name="back" size={26} strokeWidth={2.4} />
+          </button>
+        ) : (
+          <span className="w-2.5 shrink-0" />
+        )}
+        <h1 className="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">Family Feed</h1>
+        {configured && user && (
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((o) => !o)}
+            aria-expanded={filtersOpen}
+            aria-label={filterTaggedMe || jump ? "Filter posts (on)" : "Filter posts"}
+            className={`press flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${filterTaggedMe || jump ? "bg-primary/15 text-primary" : "text-primary"}`}
+          >
+            <Icon name="filter" size={22} strokeWidth={2.2} />
+          </button>
+        )}
+      </header>
 
       {/* Collapsed-by-default filters + tagging panel (opened by the button). */}
       {configured && user && filtersOpen && (
@@ -1000,15 +1004,42 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
         </div>
       )}
 
-      <form onSubmit={submit} className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onFocus={() => setComposerOpen(true)}
-          placeholder={user ? "Share something…" : "Add your name to post"}
-          rows={composerOpen ? 2 : 1}
-          className="w-full resize-none rounded-xl bg-background px-3 py-2 text-sm ring-1 ring-border outline-none focus:ring-2 focus:ring-primary"
-        />
+      <form onSubmit={submit} className="space-y-3 rounded-2xl bg-card p-3 ring-1 ring-border">
+        <div className={`flex gap-2.5 ${composerOpen ? "items-start" : "items-center"}`}>
+          {user && <Avatar name={user.name} url={user.avatarUrl} size={36} tint={uid} />}
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onFocus={() => setComposerOpen(true)}
+            aria-label="Write a post"
+            placeholder={user ? "Share something…" : "Add your name to post"}
+            rows={composerOpen ? 3 : 1}
+            className={`block min-w-0 flex-1 resize-none bg-transparent text-base leading-snug outline-none placeholder:text-faint ${composerOpen ? "py-1.5" : "py-2"}`}
+          />
+          {!composerOpen && (
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              aria-label="Add photos or video"
+              className="press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
+            >
+              <Icon name="camera" size={21} />
+            </button>
+          )}
+          {/* Plain and always mounted, never inside anything that opens or closes
+              (see the installed-iOS-PWA file picker warning in CLAUDE.md). */}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*,video/*"
+            multiple
+            onChange={(e) => {
+              if (e.target.files?.length) setComposerOpen(true);
+              pickFiles(e);
+            }}
+            className="hidden"
+          />
+        </div>
         {composerOpen && (
         <>
         {previews.length > 0 && (
@@ -1148,10 +1179,10 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
         })()}
 
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => inputRef.current?.click()} className="press rounded-full bg-background px-3 py-2 text-sm font-medium text-foreground/70 ring-1 ring-border">
-            📷 Photos / video
+          <button type="button" onClick={() => inputRef.current?.click()} className="press inline-flex min-h-10 items-center gap-2 rounded-full bg-primary/10 px-4 text-sm font-semibold text-primary">
+            <Icon name="camera" size={19} />
+            Photos / video
           </button>
-          <input ref={inputRef} type="file" accept="image/*,video/*" multiple onChange={pickFiles} className="hidden" />
           <button type="submit" disabled={posting} className="press rounded-full bg-primary px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {posting ? (progress != null ? `Posting… ${progress}%` : "Posting…") : "Post"}
           </button>
@@ -1204,23 +1235,19 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
       <div className="space-y-6">
         {dayGroups.map((g) => (
         <section key={g.day} className="space-y-3">
-          <h2 className="flex items-center gap-3 text-xs font-bold uppercase tracking-wide text-faint">
-            <span className="h-px flex-1 bg-border" />
-            {formatDayHeading(g.day)}
-            <span className="h-px flex-1 bg-border" />
-          </h2>
+          <h2 className="px-1 text-sm font-semibold text-muted">{formatDayHeading(g.day)}</h2>
           <ul className="space-y-3">
         {g.items.map(({ post: p, isAdded }, i) => {
           const summary = reactionSummary(p.id);
           const mine = myReaction(p.id);
           const postComments = dbComments[p.id] ?? [];
           return (
-            <li key={p.id} id={`post-${p.id}`} style={{ "--i": Math.min(i, 8) } as React.CSSProperties} className={`rise overflow-hidden rounded-2xl bg-card transition-shadow ${flashId === p.id ? "ring-2 ring-primary" : "ring-1 ring-border"}`}>
-              <div className="flex items-center gap-2 px-4 pt-3">
-                <button type="button" onClick={() => openMember(p.authorId, p.author, p.authorAvatar)} className="press flex min-w-0 flex-1 items-center gap-2 text-left">
-                  <Avatar name={p.author} url={p.authorAvatar} size={32} />
+            <li key={p.id} id={`post-${p.id}`} style={{ "--i": Math.min(i, 8) } as React.CSSProperties} className={`rise rounded-2xl bg-card transition-shadow ${flashId === p.id ? "ring-2 ring-primary" : "ring-1 ring-border"}`}>
+              <div className="flex items-center gap-1 pl-4 pr-2 pt-3">
+                <button type="button" onClick={() => openMember(p.authorId, p.author, p.authorAvatar)} className="press flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                  <Avatar name={p.author} url={p.authorAvatar} size={40} tint={p.authorId} />
                   <div className="min-w-0">
-                    <p className="flex items-center truncate text-sm font-semibold"><span className="truncate">{p.author}</span></p>
+                    <p className="truncate text-[0.97rem] font-semibold leading-tight">{p.author}</p>
                     <p className="text-xs text-faint">{formatClock(p.ts)}</p>
                   </div>
                 </button>
@@ -1229,11 +1256,13 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
                     <ReportButton entity="post" entityId={p.id} needsSignIn={requireSignIn} onReported={hidePostLocally} />
                   )}
                   {canEditPost(p) ? (
-                    <button onClick={() => setEditingId(editingId === p.id ? null : p.id)} className="press rounded-full px-2.5 py-1 text-xs font-medium text-faint hover:text-primary" aria-label="Edit post">
-                      {editingId === p.id ? "Close" : "Edit"}
+                    <button onClick={() => setEditingId(editingId === p.id ? null : p.id)} className="press flex h-10 w-10 items-center justify-center rounded-full text-faint hover:text-primary" aria-label={editingId === p.id ? "Close editor" : "Edit post"}>
+                      <Icon name={editingId === p.id ? "close" : "edit"} size={18} />
                     </button>
                   ) : canDeletePost(p, isAdded) ? (
-                    <button onClick={() => deletePost(p, isAdded)} className="press rounded-full px-2 py-1 text-xs text-faint hover:text-primary" aria-label="Delete post">Delete</button>
+                    <button onClick={() => deletePost(p, isAdded)} className="press flex h-10 w-10 items-center justify-center rounded-full text-faint hover:text-accent" aria-label="Delete post">
+                      <Icon name="trash" size={18} />
+                    </button>
                   ) : null}
                 </div>
               </div>
@@ -1261,10 +1290,14 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
                 />
               )}
 
-              {p.text && <p className="px-4 pt-2 text-sm text-foreground/80">{p.text}</p>}
+              {p.text && (
+                <p className={`whitespace-pre-wrap break-words px-4 pt-2.5 leading-snug [overflow-wrap:anywhere] ${p.media.length === 0 && !p.gradient && p.text.length < 80 ? "text-xl" : "text-base"}`}>
+                  <LinkedText text={p.text} />
+                </p>
+              )}
               {p.tags.length > 0 && (
-                <p className="px-4 pt-1 text-xs text-primary">🏷️ with {p.tags.map((t, i) => (
-                  <span key={t.id}>{i > 0 ? ", " : ""}<button type="button" onClick={() => openMember(t.id, t.name, members.find((m) => m.id === t.id)?.avatarUrl)} className="press font-medium underline decoration-primary/30">{t.name}</button></span>
+                <p className="px-4 pt-1.5 text-sm text-muted">with {p.tags.map((t, i) => (
+                  <span key={t.id}>{i > 0 ? ", " : ""}<button type="button" onClick={() => openMember(t.id, t.name, members.find((m) => m.id === t.id)?.avatarUrl)} className="press font-semibold text-primary">{t.name}</button></span>
                 ))}</p>
               )}
 
@@ -1283,7 +1316,7 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
                         <button
                           key={emoji}
                           onClick={() => toggleReactors(p.id, emoji)}
-                          className={`press rounded-full px-2 py-0.5 text-xs ring-1 ${mine === emoji ? "bg-primary/10 text-primary ring-primary/30" : "bg-background text-foreground/60 ring-border"} ${open ? "ring-2 ring-primary/50" : ""}`}
+                          className={`press min-h-8 rounded-full px-2.5 text-sm font-medium ${mine === emoji ? "bg-mint text-primary" : "bg-bubble text-muted"} ${open ? "ring-2 ring-primary/50" : ""}`}
                           aria-label={`See who reacted ${emoji}`}
                         >
                           {emoji} {count}
@@ -1303,20 +1336,25 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
                 </div>
               )}
 
-              <div className="mt-2 flex items-center gap-1 border-t border-border px-2 py-1.5 text-xs">
-                <button onClick={() => setPickerFor(pickerFor === p.id ? null : p.id)} className={`press rounded-full px-3 py-1.5 font-medium ${mine ? "text-primary" : "text-muted"}`} aria-expanded={pickerFor === p.id}>
-                  {mine ? `${mine} Reacted` : "🙂 React"}
+              <div className={`mt-3 flex border-t border-border px-1 text-sm ${postComments.length > 0 || user || pickerFor === p.id ? "border-b" : ""}`}>
+                <button onClick={() => setPickerFor(pickerFor === p.id ? null : p.id)} className={`press flex min-h-11 flex-1 items-center justify-center gap-1.5 font-medium ${mine ? "text-primary" : "text-muted"}`} aria-expanded={pickerFor === p.id}>
+                  {mine ? <span className="text-lg leading-none">{mine}</span> : <Icon name="smile" size={20} />}
+                  {mine ? "Reacted" : "React"}
                 </button>
-                <button onClick={() => setCommentSheetFor(p.id)} className="press rounded-full px-3 py-1.5 font-medium text-muted">
-                  💬 {postComments.length > 0 ? postComments.length : "Comment"}
+                <button onClick={() => setCommentSheetFor(p.id)} className="press flex min-h-11 flex-1 items-center justify-center gap-1.5 font-medium text-muted">
+                  <Icon name="comment" size={20} />
+                  {postComments.length > 0 ? `${postComments.length} ${plural(postComments.length, "comment")}` : "Comment"}
                 </button>
-                <button onClick={() => shareOut(p)} className="press ml-auto rounded-full px-3 py-1.5 font-medium text-primary">Share ↗</button>
+                <button onClick={() => shareOut(p)} className="press flex min-h-11 flex-1 items-center justify-center gap-1.5 font-medium text-muted">
+                  <Icon name="share" size={20} />
+                  Share
+                </button>
               </div>
 
               {pickerFor === p.id && (
-                <div className="flex gap-1 border-t border-border px-2 py-2">
+                <div className="mx-3 my-2 flex justify-between rounded-full bg-bubble p-1">
                   {REACTIONS.map((emoji) => (
-                    <button key={emoji} onClick={() => react(p.id, emoji)} className={`press flex-1 rounded-xl py-2 text-2xl ring-1 ring-border ${mine === emoji ? "bg-primary/15" : "bg-background"}`} aria-label={`React ${emoji}`}>
+                    <button key={emoji} onClick={() => react(p.id, emoji)} className={`press flex h-11 w-11 items-center justify-center rounded-full text-2xl ${mine === emoji ? "bg-primary/20" : ""}`} aria-label={`React ${emoji}`}>
                       {emoji}
                     </button>
                   ))}
@@ -1324,24 +1362,24 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
               )}
 
               {(postComments.length > 0 || user) && (
-                <div className="space-y-3 border-t border-border px-4 py-3">
+                <div className="space-y-3 px-3 py-3">
                   {postComments.map((c) => {
                     const cMine = myCommentReaction(c.id);
                     const cSummary = reactionCounts(dbCommentReactions[c.id] ?? []);
                     return (
                     <div key={c.id} id={`comment-${c.id}`} className="flex items-start gap-2">
                       <button type="button" onClick={() => openMember(c.authorId, c.author, c.authorAvatar)} className="press mt-0.5 shrink-0">
-                        <Avatar name={c.author} url={c.authorAvatar} size={28} />
+                        <Avatar name={c.author} url={c.authorAvatar} size={30} tint={c.authorId} />
                       </button>
                       <div className="min-w-0 flex-1">
-                        <div className={`inline-block max-w-full rounded-2xl bg-background px-3 py-1.5 ring-1 transition-shadow ${flashCommentId === c.id ? "ring-2 ring-primary" : "ring-border"}`}>
-                          <button type="button" onClick={() => openMember(c.authorId, c.author, c.authorAvatar)} className="press block text-left text-xs font-semibold">
+                        <div className={`inline-block max-w-full rounded-[1.15rem] bg-bubble px-3.5 py-2 transition-shadow ${flashCommentId === c.id ? "ring-2 ring-primary" : ""}`}>
+                          <button type="button" onClick={() => openMember(c.authorId, c.author, c.authorAvatar)} className="press block text-left text-sm font-semibold">
                             {c.author}
                           </button>
-                          {c.text && <p className="whitespace-pre-wrap break-words text-xs text-foreground/80"><MentionText text={c.text} mentions={c.mentions} members={members} /></p>}
+                          {c.text && <p className="whitespace-pre-wrap break-words text-[0.97rem] leading-snug [overflow-wrap:anywhere]"><LinkedText text={c.text} mentions={c.mentions} members={members} /></p>}
                         </div>
                         {c.media.length > 0 && <CommentMedia media={c.media} onOpenPhoto={openPhoto} />}
-                        <div className="mt-1 flex items-center gap-3 px-3 text-[11px] text-faint">
+                        <div className="mt-1 flex items-center gap-4 px-3.5 text-xs text-faint">
                           <span>{timeAgo(c.ts)}</span>
                           <button
                             type="button"
@@ -1359,9 +1397,9 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
                           ) : null}
                         </div>
                         {commentPickerFor === c.id && (
-                          <div className="mt-1 flex gap-1 px-3">
+                          <div className="mt-1 inline-flex rounded-full bg-bubble p-0.5">
                             {REACTIONS.map((emoji) => (
-                              <button key={emoji} onClick={() => reactToComment(c.id, emoji)} className={`press rounded-full px-2 py-1 text-base ring-1 ring-border ${cMine === emoji ? "bg-primary/15" : "bg-background"}`} aria-label={`React ${emoji}`}>
+                              <button key={emoji} onClick={() => reactToComment(c.id, emoji)} className={`press flex h-10 w-10 items-center justify-center rounded-full text-xl ${cMine === emoji ? "bg-primary/20" : ""}`} aria-label={`React ${emoji}`}>
                                 {emoji}
                               </button>
                             ))}
@@ -1375,7 +1413,7 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
                                 <button
                                   key={emoji}
                                   onClick={() => setCommentReactorsFor(open ? null : { commentId: c.id, emoji })}
-                                  className={`press rounded-full px-2 py-0.5 text-[11px] ring-1 ${cMine === emoji ? "bg-primary/10 text-primary ring-primary/30" : "bg-background text-foreground/60 ring-border"} ${open ? "ring-2 ring-primary/50" : ""}`}
+                                  className={`press rounded-full px-2 py-0.5 text-xs font-medium ${cMine === emoji ? "bg-mint text-primary" : "bg-bubble text-muted"} ${open ? "ring-2 ring-primary/50" : ""}`}
                                   aria-label={`See who reacted ${emoji}`}
                                 >
                                   {emoji} {count}
@@ -1385,7 +1423,7 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
                           </div>
                         )}
                         {commentReactorsFor?.commentId === c.id && (
-                          <p className="mt-1 px-3 text-[11px] text-muted">
+                          <p className="mt-1 px-3 text-xs text-muted">
                             <span className="mr-1">{commentReactorsFor.emoji}</span>
                             {(dbCommentReactions[c.id] ?? [])
                               .filter((r) => r.emoji === commentReactorsFor.emoji)
@@ -1400,9 +1438,9 @@ export function PostsView({ seed, showHeading = true }: { seed: Post[]; showHead
                   <button
                     type="button"
                     onClick={() => setCommentSheetFor(p.id)}
-                    className="press w-full rounded-full bg-background px-3 py-1.5 text-left text-xs text-faint ring-1 ring-border"
+                    className="press min-h-10 w-full rounded-full bg-card px-4 text-left text-sm text-faint ring-1 ring-inset ring-foreground/15"
                   >
-                    Add a comment… (@ to tag)
+                    Add a comment…
                   </button>
                 </div>
               )}
@@ -1761,26 +1799,6 @@ function CommentMedia({ media, onOpenPhoto }: { media: Media[]; onOpenPhoto?: (u
       ))}
     </div>
   );
-}
-
-// Render comment text with @mentions of tagged members highlighted — mirrors
-// CommitteeChat's MessageText so a tag reads the same in a comment as in chat.
-function MentionText({ text, mentions, members }: { text: string; mentions: string[]; members: Member[] }) {
-  const names = mentions.map((id) => members.find((m) => m.id === id)?.name).filter((n): n is string => !!n);
-  if (!names.length) return <>{text}</>;
-  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`@(${names.sort((a, b) => b.length - a.length).map(esc).join("|")})`, "g");
-  const out: React.ReactNode[] = [];
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let key = 0;
-  while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
-    out.push(<span key={key++} className="font-semibold text-primary">@{m[1]}</span>);
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return <>{out}</>;
 }
 
 // Full-screen comment composer (Sheet) with inline @mention autocomplete —

@@ -1,25 +1,34 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { useIdentity } from "@/components/IdentityProvider";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { readPersisted, writePersisted } from "@/lib/swrCache";
-import { Avatar } from "@/components/Avatar";
+import {
+  ChatComposer,
+  ChatRow,
+  ChatShell,
+  ChatStamp,
+  EmptyChat,
+  JumpToLatest,
+  layoutTimeline,
+  replyPreview,
+  useStickToBottom,
+  type ChatMedia,
+  type ChatMember as Member,
+  type ChatMsg as Msg,
+} from "@/components/ChatKit";
 import { MemberSheet } from "@/components/MemberSheet";
 import { MeetingSection } from "@/components/MeetingSection";
 import { ChatPollCard } from "@/components/ChatPollCard";
 import { ChatPollComposer } from "@/components/ChatPollComposer";
 import { closeChatPoll, deleteChatPoll, setChatPollVotes, useChatPolls, type ChatPoll, type ChatPollScope } from "@/lib/chatPolls";
-import { StickerArt } from "@/components/Stickers";
-import { uploadToMini, prepareImageForUpload, photoUrls, uploadErrorMessage, describeFailedUploads } from "@/lib/media";
+import { uploadToMini, prepareImageForUpload, uploadErrorMessage, describeFailedUploads } from "@/lib/media";
 import { motion } from "framer-motion";
 import { useDebouncedCallback, useTypingChannel, useUrlParam, useDeepLinkFlash } from "@/lib/hooks";
-import { TypingIndicator } from "@/components/TypingIndicator";
-import { toggleReaction, reactionCounts } from "@/lib/reactions";
+import { toggleReaction } from "@/lib/reactions";
 import { Lightbox } from "@/components/Lightbox";
-import { formatDayHeading, formatClock, groupByDay, plural } from "@/lib/format";
-import { mediaSrc } from "@/lib/mediaToken";
+import { plural } from "@/lib/format";
 
 // House chat — a private room for one house's members (e.g. "MJT House"), mirroring
 // CommitteeChat but for a SINGLE room (no area channels) and admin-assigned
@@ -27,36 +36,7 @@ import { mediaSrc } from "@/lib/mediaToken";
 // in the DB by is_house_member() (migration 0065). Surfaced as a channel in the
 // Feed tab (see FeedView).
 
-const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🎉"];
-
 type Access = "loading" | "coming-soon" | "guest" | "member" | "none" | "setup";
-
-interface Member {
-  id: string;
-  name: string;
-  avatarUrl?: string | null;
-}
-interface ChatMedia {
-  url: string;
-  type: "image" | "video" | "sticker" | "gif" | "file";
-  width?: number | null;
-  height?: number | null;
-  name?: string | null; // original filename, for "file" attachments
-}
-interface Msg {
-  id: string;
-  authorId: string;
-  author: string;
-  authorAvatar?: string | null;
-  text?: string;
-  ts: string;
-  editedAt?: string | null;
-  deletedAt?: string | null;
-  replyToId?: string | null;
-  media: ChatMedia[];
-  reactions: { userId: string; emoji: string }[];
-  mentions: string[];
-}
 
 // One entry in the merged message-timeline render: a real message, or a quick
 // poll card (migration 0149) interleaved in by its own createdAt.
@@ -141,7 +121,6 @@ export function HouseChat({ slug, name, emoji, houseId: houseIdProp = null, embe
   const [mentionIds, setMentionIds] = useState<string[]>([]);
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
-  const [reactingId, setReactingId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [memberSheet, setMemberSheet] = useState<Member | null>(null);
@@ -421,13 +400,7 @@ export function HouseChat({ slug, name, emoji, houseId: houseIdProp = null, embe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pending.length, replyTo, editing]);
 
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, isMember]);
+  useStickToBottom(scrollRef, atBottomRef, access);
 
   const msgById = useMemo(() => {
     const m = new Map<string, Msg>();
@@ -623,7 +596,6 @@ export function HouseChat({ slug, name, emoji, houseId: houseIdProp = null, embe
   };
 
   const react = async (messageId: string, emoji: string) => {
-    setReactingId(null);
     if (!supabase || !uid) return;
     const mine = messages.find((m) => m.id === messageId)?.reactions.find((r) => r.userId === uid)?.emoji ?? null;
     await toggleReaction({ table: "house_message_reactions", idColumn: "message_id", itemId: messageId, userId: uid, emoji, current: mine });
@@ -639,7 +611,6 @@ export function HouseChat({ slug, name, emoji, houseId: houseIdProp = null, embe
   };
 
   const startEdit = (m: Msg) => {
-    setReactingId(null);
     setReplyTo(null);
     setPending([]);
     setEditing(m);
@@ -669,7 +640,7 @@ export function HouseChat({ slug, name, emoji, houseId: houseIdProp = null, embe
     embedded ? (
       <div className="flex h-full min-h-0 flex-col">{body}</div>
     ) : (
-      <ChatShell name={name} emoji={emoji} subtitle={subtitle}>
+      <ChatShell title={name} emoji={emoji} subtitle={subtitle} backHref="/posts" backLabel="Feed">
         {body}
       </ChatShell>
     );
@@ -715,15 +686,13 @@ export function HouseChat({ slug, name, emoji, houseId: houseIdProp = null, embe
   // ── The chat ─────────────────────────────────────────────────────────────────
   // Polls render INLINE in the timeline (sorted in by createdAt alongside real
   // messages), not a separate pinned bar — a top bar was too easy to miss.
-  const timeline: TimelineItem[] = useMemo(() => {
-    const items: TimelineItem[] = [
-      ...messages.map((m) => ({ kind: "message" as const, ts: m.ts, msg: m })),
-      ...polls.map((p) => ({ kind: "poll" as const, ts: p.createdAt, poll: p })),
-    ];
-    items.sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
-    return items;
-  }, [messages, polls]);
-  const dayGroups = groupByDay(timeline, (item) => item.ts);
+  // ⚠️ Plain computation, not useMemo: this sits below the early returns above, and
+  // a hook here crashes the room when access goes from "loading" to "member".
+  const timeline: TimelineItem[] = [
+    ...messages.map((m) => ({ kind: "message" as const, ts: m.ts, msg: m })),
+    ...polls.map((p) => ({ kind: "poll" as const, ts: p.createdAt, poll: p })),
+  ].sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
+  const rows = layoutTimeline(timeline, (item) => ({ ts: item.ts, authorId: item.kind === "message" ? item.msg.authorId : null }));
 
   return wrap(`${members.length} ${plural(members.length, "member")}`, (
     <>
@@ -741,215 +710,86 @@ export function HouseChat({ slug, name, emoji, houseId: houseIdProp = null, embe
           atBottomRef.current = atBottom;
           if (atBottom) setShowJump(false);
         }}
-        className="h-full space-y-1 overflow-y-auto overscroll-contain px-3 py-3"
+        className="h-full overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-3"
       >
+        <div>
         {loaded && timeline.length === 0 && (
-          <p className="mt-10 text-center text-sm text-muted">No messages yet — say hi to the {name} crew! 👋</p>
+          <EmptyChat emoji={emoji} title={name}>
+            No messages yet. Say hi to the crew! 👋
+          </EmptyChat>
         )}
-        {dayGroups.map((g) => (
-          <div key={g.day} className="space-y-1">
-            <div className="my-2 flex items-center gap-3 text-xs font-bold uppercase tracking-wide text-faint">
-              <span className="h-px flex-1 bg-border" />
-              {formatDayHeading(g.day)}
-              <span className="h-px flex-1 bg-border" />
-            </div>
-            {g.items.map((item, i) => {
-              if (item.kind === "poll") {
-                const poll = item.poll;
-                return (
-                  <motion.div
-                    key={`poll-${poll.id}`}
-                    initial={listReadyRef.current ? { opacity: 0, y: 10 } : false}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                  >
-                    <ChatPollCard
-                      poll={poll}
-                      creatorName={members.find((mm) => mm.id === poll.createdBy)?.name ?? "Someone"}
-                      canManage={isAdmin || poll.createdByMe}
-                      onVote={(optionIds, otherText) => void votePoll(poll, optionIds, otherText)}
-                      onClosePoll={() => void closePollAction(poll)}
-                      onDeletePoll={() => void deletePollAction(poll)}
-                    />
-                  </motion.div>
-                );
-              }
-              const m = item.msg;
-              const prevItem = g.items[i - 1];
-              const prev = prevItem?.kind === "message" ? prevItem.msg : undefined;
-              const grouped = prev && prev.authorId === m.authorId && new Date(m.ts).getTime() - new Date(prev.ts).getTime() < 5 * 60 * 1000;
-              return (
-                <motion.div
-                  key={m.id}
-                  initial={listReadyRef.current ? { opacity: 0, y: 10 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 40 }}
-                >
-                  <MessageRow
-                    m={m}
-                    mine={m.authorId === uid}
-                    grouped={!!grouped}
-                    uid={uid}
-                    canDelete={!m.deletedAt && ((m.authorId === uid && within24h(m.ts)) || isAdmin)}
-                    canEdit={!m.deletedAt && m.authorId === uid && within24h(m.ts)}
-                    reply={msgById.get(m.replyToId ?? "")}
-                    members={members}
-                    reacting={reactingId === m.id}
-                    flash={flashMsgId === m.id}
-                    onOpenReact={() => setReactingId((cur) => (cur === m.id ? null : m.id))}
-                    onReact={(e) => react(m.id, e)}
-                    onReply={() => startReply(m)}
-                    onEdit={() => startEdit(m)}
-                    onDelete={() => deleteMessage(m.id)}
-                    onOpenMember={(mm) => setMemberSheet(mm)}
-                    onOpenPhoto={(u, ph) => setLightbox({ url: u, photos: ph })}
-                    onJumpToReply={scrollToMessage}
+        {rows.map(({ item, stamp, first, last }) => (
+          <div key={item.kind === "poll" ? `poll-${item.poll.id}` : item.msg.id}>
+            {stamp && <ChatStamp ts={stamp} />}
+            <motion.div
+              initial={listReadyRef.current ? { opacity: 0, y: 10 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 500, damping: 40 }}
+            >
+              {item.kind === "poll" ? (
+                <div className="py-2">
+                  <ChatPollCard
+                    poll={item.poll}
+                    creatorName={members.find((mm) => mm.id === item.poll.createdBy)?.name ?? "Someone"}
+                    canManage={isAdmin || item.poll.createdByMe}
+                    onVote={(optionIds, otherText) => void votePoll(item.poll, optionIds, otherText)}
+                    onClosePoll={() => void closePollAction(item.poll)}
+                    onDeletePoll={() => void deletePollAction(item.poll)}
                   />
-                </motion.div>
-              );
-            })}
+                </div>
+              ) : (
+                <ChatRow
+                  domId={`hmsg-${item.msg.id}`}
+                  m={item.msg}
+                  mine={item.msg.authorId === uid}
+                  first={first}
+                  last={last}
+                  uid={uid}
+                  reply={msgById.get(item.msg.replyToId ?? "")}
+                  members={members}
+                  flash={flashMsgId === item.msg.id}
+                  canEdit={item.msg.authorId === uid && within24h(item.msg.ts)}
+                  canDelete={(item.msg.authorId === uid && within24h(item.msg.ts)) || isAdmin}
+                  onReact={(e) => void react(item.msg.id, e)}
+                  onReply={() => startReply(item.msg)}
+                  onEdit={() => startEdit(item.msg)}
+                  onDelete={() => void deleteMessage(item.msg.id)}
+                  onOpenMember={setMemberSheet}
+                  onOpenPhoto={(url, photos) => setLightbox({ url, photos })}
+                  onJumpToReply={scrollToMessage}
+                />
+              )}
+            </motion.div>
           </div>
         ))}
         <div ref={bottomRef} />
-      </div>
-        {showJump && (
-          <button
-            type="button"
-            onClick={jumpToBottom}
-            className="press absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-white shadow-lg"
-          >
-            ↓ New messages
-          </button>
-        )}
-      </div>
-
-      {/* Composer */}
-      <div className="shrink-0 border-t border-border bg-card" style={embedded ? undefined : { paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <TypingIndicator names={typers} />
-        {status && <p className="px-4 pt-2 text-center text-xs font-medium text-accent">{status}</p>}
-
-        {editing && (
-          <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs">
-            <span className="h-8 w-0.5 rounded-full bg-primary" />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold text-primary">Editing message</p>
-              <p className="truncate text-muted">{editing.text || replyPreview(editing)}</p>
-            </div>
-            <button onClick={cancelEdit} className="press shrink-0 text-foreground/40" aria-label="Cancel edit">✕</button>
-          </div>
-        )}
-
-        {replyTo && !editing && (
-          <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-xs">
-            <span className="h-8 w-0.5 rounded-full bg-primary" />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold text-primary">Replying to {replyTo.authorId === uid ? "yourself" : replyTo.author}</p>
-              <p className="truncate text-muted">{replyPreview(replyTo)}</p>
-            </div>
-            <button onClick={() => setReplyTo(null)} className="press shrink-0 text-foreground/40" aria-label="Cancel reply">✕</button>
-          </div>
-        )}
-
-        {pending.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto px-3 pt-2">
-            {pending.map((p, i) => (
-              <div key={i} className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-background ring-1 ring-border">
-                {p.type === "video" && <video src={mediaSrc(p.url)} className="h-full w-full object-cover" muted playsInline />}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {p.type === "image" && <img src={mediaSrc(p.url)} alt="" className="h-full w-full object-cover" />}
-                {p.type === "file" && (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 px-1">
-                    <span className="text-xl leading-none">📄</span>
-                    <span className="w-full truncate text-center text-[9px] text-foreground/60">{p.name}</span>
-                  </div>
-                )}
-                <button onClick={() => removePending(i)} className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-xs text-white" aria-label="Remove">×</button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {mentionCandidates.length > 0 && (
-          <div className="border-b border-border px-2 py-1">
-            {mentionCandidates.map((m) => (
-              <button key={m.id} onClick={() => chooseMention(m)} className="press flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-background">
-                <Avatar name={m.name} url={m.avatarUrl} size={24} />
-                <span className="font-medium">{m.name}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* ── The attach button ─────────────────────────────────────────────
-            ONE "+" that opens the picker DIRECTLY — its onClick is nothing but
-            `fileRef.current?.click()`, and the input is a plain hidden sibling
-            right next to it. Deliberately the exact shape of the Main Feed's
-            post composer (PostsView), the one media picker in this app that has
-            always worked in the installed iOS PWA.
-
-            The "+" used to open a framer-motion popup menu (Photo Library /
-            Take Photo / Document / Poll) with the file inputs reached from
-            INSIDE it. In a standalone iOS PWA that never delivered the file:
-            you could pick a photo, hit the checkmark, and nothing arrived in
-            the composer, with no error. Three attempts to keep the menu and fix
-            it around the edges all failed on-device (inputs mounted outside the
-            menu; closing the menu only after the picker resolved; sr-only over
-            display:none) — so the POPUP is gone, not the "+". A popup is not a
-            safe place to trigger a file input from on iOS; the glyph was never
-            the problem.
-
-            The input is unfiltered (no `accept`) so this one button covers
-            everything the menu's three file items did: iOS's own action sheet
-            offers "Photo Library / Take Photo or Video / Choose File", so
-            camera + documents stay one tap away through the native path the
-            Main Feed already relies on. Poll moved to the room's ⋯ menu
-            (FeedView) with the other occasional actions, which is what keeps
-            this a single, uncluttered button. ── */}
-        <div className="flex items-end gap-1.5 px-2 py-2">
-          {!editing && (
-            <>
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                aria-label="Attach a photo, video, or file"
-                className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl font-semibold leading-none text-foreground/55"
-              >
-                +
-              </button>
-              <input ref={fileRef} type="file" multiple onChange={pickFiles} className="hidden" />
-              {/* The standalone (non-embedded) route has no ⋯ menu, so poll
-                  creation stays reachable there. Embedded — the Feed tab, how
-                  the family actually opens chats — uses the ⋯ menu. */}
-              {!embedded && (
-                <button
-                  type="button"
-                  onClick={() => setPollComposing(true)}
-                  aria-label="Create a poll"
-                  className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg leading-none text-foreground/55"
-                >
-                  🗳️
-                </button>
-              )}
-            </>
-          )}
-          <textarea
-            ref={textareaRef}
-            value={text}
-            onChange={(e) => onComposerChange(e.target.value)}
-            onPaste={onPasteComposer}
-            // Enter inserts a newline (too easy to send by accident otherwise) —
-            // send with the button, or ⌘/Ctrl+Enter as a shortcut.
-            onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } }}
-            placeholder={editing ? "Edit message…" : "Message…"}
-            rows={1}
-            enterKeyHint="enter"
-            className="max-h-28 min-h-10 flex-1 resize-none overflow-y-auto rounded-2xl bg-background px-3 py-2 text-base leading-snug ring-1 ring-border outline-none focus:ring-2 focus:ring-primary"
-          />
-          <button onClick={() => void send()} disabled={!canSend} className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white disabled:opacity-40" aria-label={editing ? "Save edit" : "Send"}>
-            {sending ? "…" : editing ? "✓" : "➤"}
-          </button>
         </div>
       </div>
+        {showJump && <JumpToLatest onClick={jumpToBottom} />}
+      </div>
+
+      <ChatComposer
+        text={text}
+        onText={onComposerChange}
+        onSend={() => void send()}
+        canSend={canSend}
+        sending={sending}
+        textareaRef={textareaRef}
+        fileRef={fileRef}
+        onPick={pickFiles}
+        onPaste={onPasteComposer}
+        pending={pending}
+        onRemovePending={removePending}
+        reply={replyTo && { name: replyTo.authorId === uid ? "yourself" : replyTo.author, preview: replyPreview(replyTo) }}
+        editing={editing && { preview: editing.text || replyPreview(editing) }}
+        onCancelContext={() => (editing ? cancelEdit() : setReplyTo(null))}
+        mentionCandidates={mentionCandidates}
+        onMention={chooseMention}
+        typers={typers}
+        status={status}
+        onPoll={embedded ? undefined : () => setPollComposing(true)}
+        safeBottom={!embedded}
+      />
 
       {lightbox && (
         <Lightbox key={lightbox.url} url={lightbox.url} photos={lightbox.photos} onClose={() => setLightbox(null)} z="z-[55]" />
@@ -967,232 +807,4 @@ export function HouseChat({ slug, name, emoji, houseId: houseIdProp = null, embe
       )}
     </>
   ));
-}
-
-// Full-screen conversation shell (only used when not embedded). Houses live in the
-// Feed tab (embedded), so this is a safety fallback that returns to the Feed.
-function ChatShell({ name, emoji, subtitle, children }: { name: string; emoji: string; subtitle?: string; children: React.ReactNode }) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    const el = rootRef.current;
-    if (!vv || !el) return;
-    const apply = () => {
-      el.style.height = `${vv.height}px`;
-      el.style.transform = `translateY(${vv.offsetTop}px)`;
-    };
-    apply();
-    vv.addEventListener("resize", apply);
-    vv.addEventListener("scroll", apply);
-    return () => {
-      vv.removeEventListener("resize", apply);
-      vv.removeEventListener("scroll", apply);
-    };
-  }, []);
-  return (
-    <div ref={rootRef} className="fixed inset-x-0 top-0 z-50 mx-auto flex h-[100dvh] max-w-md flex-col bg-background" style={{ paddingTop: "var(--safe-top)" }}>
-      <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5">
-        <Link href="/posts" className="press -ml-1 flex h-11 w-11 items-center justify-center rounded-full text-xl text-foreground/60" aria-label="Back to Feed">‹</Link>
-        <span className="text-xl">{emoji}</span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold">{name}</p>
-          {subtitle && <p className="truncate text-xs text-faint">{subtitle}</p>}
-        </div>
-      </header>
-      {children}
-    </div>
-  );
-}
-
-function replyPreview(m: Msg): string {
-  if (m.deletedAt) return "message deleted";
-  if (m.text) return m.text;
-  const med = m.media[0];
-  if (!med) return "Message";
-  return med.type === "sticker" ? "Sticker" : med.type === "gif" ? "GIF" : med.type === "file" ? "📄 File" : med.type === "video" ? "🎬 Video" : "📷 Photo";
-}
-
-function MessageText({ text, mentions, members }: { text: string; mentions: string[]; members: Member[] }) {
-  const names = mentions.map((id) => members.find((m) => m.id === id)?.name).filter((n): n is string => !!n);
-  if (!names.length) return <>{text}</>;
-  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`@(${names.sort((a, b) => b.length - a.length).map(esc).join("|")})`, "g");
-  const out: React.ReactNode[] = [];
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let key = 0;
-  while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
-    out.push(<span key={key++} className="font-semibold text-primary">@{m[1]}</span>);
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return <>{out}</>;
-}
-
-function MessageRow({
-  m, mine, grouped, uid, canDelete, canEdit, reply, members, reacting, flash,
-  onOpenReact, onReact, onReply, onEdit, onDelete, onOpenMember, onOpenPhoto, onJumpToReply,
-}: {
-  m: Msg; mine: boolean; grouped: boolean; uid: string | null; canDelete: boolean; canEdit: boolean;
-  reply?: Msg; members: Member[]; reacting: boolean; flash?: boolean;
-  onOpenReact: () => void; onReact: (emoji: string) => void; onReply: () => void; onEdit: () => void; onDelete: () => void;
-  onOpenMember: (m: Member) => void; onOpenPhoto: (url: string, photos: string[]) => void; onJumpToReply: (id: string) => void;
-}) {
-  const [dx, setDx] = useState(0);
-  // Which emoji's reactor list is expanded (tap a reaction pill to reveal who
-  // reacted, mirroring the Posts feed). null = none shown.
-  const [showReactors, setShowReactors] = useState<string | null>(null);
-  const drag = useRef({ x0: 0, y0: 0, active: false, swiping: false });
-  const press = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearPress = () => { if (press.current) { clearTimeout(press.current); press.current = null; } };
-  const onDown = (e: React.PointerEvent) => {
-    drag.current = { x0: e.clientX, y0: e.clientY, active: true, swiping: false };
-    press.current = setTimeout(() => { onOpenReact(); clearPress(); }, 420);
-  };
-  const onMove = (e: React.PointerEvent) => {
-    if (!drag.current.active) return;
-    const ddx = e.clientX - drag.current.x0;
-    const ddy = e.clientY - drag.current.y0;
-    if (Math.abs(ddx) > 8 || Math.abs(ddy) > 8) clearPress();
-    if (Math.abs(ddx) > Math.abs(ddy) && ddx > 0) {
-      drag.current.swiping = true;
-      setDx(Math.min(80, ddx));
-    }
-  };
-  const onUp = () => {
-    clearPress();
-    if (drag.current.swiping && dx > 52) onReply();
-    drag.current.active = false;
-    drag.current.swiping = false;
-    setDx(0);
-  };
-
-  const counts = reactionCounts(m.reactions);
-  const mineEmoji = m.reactions.find((r) => r.userId === uid)?.emoji ?? null;
-  const onlySticker = m.media.length === 1 && (m.media[0].type === "sticker" || m.media[0].type === "gif") && !m.text;
-
-  if (m.deletedAt) {
-    return (
-      <div id={`hmsg-${m.id}`} className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
-        {!mine && <div className="mr-1.5 w-7 shrink-0" aria-hidden />}
-        <div className={`max-w-[78%] rounded-2xl bg-card px-3 py-2 text-sm italic text-faint transition-shadow ${flash ? "ring-2 ring-primary" : "ring-1 ring-border"}`}>
-          🚫 message deleted
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div id={`hmsg-${m.id}`} className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
-      {!mine && (
-        <div className="mr-1.5 w-7 shrink-0 self-end">
-          {!grouped && (
-            <button onClick={() => onOpenMember({ id: m.authorId, name: m.author, avatarUrl: m.authorAvatar })} className="press">
-              <Avatar name={m.author} url={m.authorAvatar} size={28} />
-            </button>
-          )}
-        </div>
-      )}
-
-      <div
-        className={`relative max-w-[78%] rounded-2xl transition-shadow ${flash ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}`}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: dx ? "none" : "transform 200ms var(--ease-ios)" }}
-      >
-        {dx > 12 && <span className="absolute -left-7 top-1/2 -translate-y-1/2 text-primary" aria-hidden>↩︎</span>}
-
-        {!mine && !grouped && <p className="mb-0.5 ml-1 inline-flex items-center text-xs font-semibold text-muted">{m.author}</p>}
-
-        {reply && (
-          <button onClick={() => onJumpToReply(reply.id)} className={`press mb-0.5 block w-full rounded-lg border-l-2 border-primary/60 px-2 py-1 text-left text-xs ${mine ? "bg-white/15" : "bg-background"}`}>
-            <span className="font-semibold text-primary">{reply.authorId === uid ? "You" : reply.author}</span>
-            <span className="ml-1 text-muted">{replyPreview(reply).slice(0, 60)}</span>
-          </button>
-        )}
-
-        <div className={onlySticker ? "" : `rounded-2xl px-3 py-2 text-sm ${mine ? "bg-primary text-white" : "bg-card text-foreground ring-1 ring-border"}`}>
-          {m.media.map((md, i) => (
-            <div key={i} className={m.text || i > 0 ? "mb-1" : ""}>
-              {md.type === "sticker" ? (
-                <StickerArt id={md.url} size={128} />
-              ) : md.type === "gif" ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={mediaSrc(md.url)} alt="GIF" className="max-h-56 rounded-xl" />
-              ) : md.type === "video" ? (
-                <video src={mediaSrc(md.url)} controls playsInline className="max-h-60 rounded-xl" />
-              ) : md.type === "file" ? (
-                <a href={mediaSrc(md.url)} target="_blank" rel="noopener noreferrer" download={md.name ?? undefined} className={`press flex max-w-[15rem] items-center gap-2 rounded-xl px-3 py-2 ${mine ? "bg-white/15" : "bg-background ring-1 ring-border"}`}>
-                  <span className="shrink-0 text-xl leading-none">📄</span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{md.name || "File"}</span>
-                  <span className={`shrink-0 text-xs ${mine ? "text-white/70" : "text-foreground/50"}`}>↓</span>
-                </a>
-              ) : (
-                <button type="button" onClick={() => onOpenPhoto(md.url, photoUrls(m.media))} className="press block">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={mediaSrc(md.url)} alt="" className="max-h-60 rounded-xl object-cover" />
-                </button>
-              )}
-            </div>
-          ))}
-          {m.text && (
-            <p className="whitespace-pre-wrap break-words">
-              <MessageText text={m.text} mentions={m.mentions} members={members} />
-            </p>
-          )}
-          <span className={`mt-0.5 block text-right text-[10px] ${mine ? "text-white/60" : "text-foreground/35"}`}>
-            {formatClock(m.ts)}{m.editedAt ? " · edited" : ""}
-          </span>
-        </div>
-
-        {counts.length > 0 && (() => {
-          const reactors = showReactors ? m.reactions.filter((r) => r.emoji === showReactors) : [];
-          const reactorName = (userId: string) => (userId === uid ? "You" : members.find((mm) => mm.id === userId)?.name || "Member");
-          return (
-            <>
-              <div className={`mt-0.5 flex flex-wrap gap-1 ${mine ? "justify-end" : ""}`}>
-                {counts.map(([e, c]) => (
-                  <button
-                    key={e}
-                    onClick={() => setShowReactors((cur) => (cur === e ? null : e))}
-                    aria-label={`See who reacted ${e}`}
-                    className={`rounded-full px-1.5 py-0.5 text-xs ring-1 ${mineEmoji === e ? "bg-primary/10 text-primary ring-primary/30" : "bg-background text-foreground/60 ring-border"} ${showReactors === e ? "ring-2 ring-primary/40" : ""}`}
-                  >
-                    {e} {c}
-                  </button>
-                ))}
-              </div>
-              {reactors.length > 0 && (
-                <p className={`mt-1 text-xs leading-snug text-muted ${mine ? "text-right" : ""}`}>
-                  <span className="mr-1">{showReactors}</span>
-                  {reactors.map((r) => reactorName(r.userId)).join(", ")}
-                </p>
-              )}
-            </>
-          );
-        })()}
-
-        {reacting && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.8, y: 4 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ type: "spring", stiffness: 500, damping: 30 }}
-            style={{ transformOrigin: mine ? "bottom right" : "bottom left" }}
-            className={`absolute z-10 -top-9 flex gap-0.5 rounded-full bg-background px-1.5 py-1 shadow-lg ring-1 ring-border ${mine ? "right-0" : "left-0"}`}
-          >
-            {REACTIONS.map((e) => (
-              <button key={e} onClick={() => onReact(e)} className="press rounded-full px-1 text-lg">{e}</button>
-            ))}
-            <button onClick={onReply} className="press rounded-full px-1 text-base" aria-label="Reply">↩︎</button>
-            {canEdit && <button onClick={onEdit} className="press rounded-full px-1 text-base" aria-label="Edit">✏️</button>}
-            {canDelete && <button onClick={onDelete} className="press rounded-full px-1 text-base" aria-label="Delete">🗑️</button>}
-          </motion.div>
-        )}
-      </div>
-    </div>
-  );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/components/Icon";
 import { reportContent, REPORT_REASONS, type ReportEntity } from "@/lib/moderation";
 
 /**
@@ -9,8 +10,8 @@ import { reportContent, REPORT_REASONS, type ReportEntity } from "@/lib/moderati
  * auto-holds an item once enough members flag it). Guests are routed to sign-in
  * first — reporting is tied to identity so it can't be abused anonymously.
  *
- * `variant="post"` is a labeled pill (post action row); `variant="comment"` is
- * a quiet ⚑ icon (inline with a comment).
+ * `variant="post"` is a flag icon (post header); `variant="comment"` is
+ * a quiet "Flag" link (inline with a comment).
  */
 export function ReportButton({
   entity,
@@ -62,11 +63,11 @@ export function ReportButton({
       aria-label="Flag as inappropriate"
       className={
         variant === "comment"
-          ? "press shrink-0 text-foreground/30 hover:text-accent"
-          : "press rounded-full px-3 py-1.5 text-xs font-medium text-faint hover:text-accent"
+          ? "press shrink-0 text-faint hover:text-accent"
+          : "press flex h-10 w-10 items-center justify-center rounded-full text-faint hover:text-accent"
       }
     >
-      {variant === "comment" ? "⚑" : "⚑ Flag"}
+      {variant === "comment" ? "Flag" : <Icon name="flag" size={18} />}
     </button>
   );
 

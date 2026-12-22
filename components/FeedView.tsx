@@ -1,5 +1,7 @@
 "use client";
 
+import { ChatHeader } from "@/components/ChatKit";
+import { Icon } from "@/components/Icon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { POSTS } from "@/lib/data";
 
@@ -271,6 +273,7 @@ export function FeedView() {
   const [bootEventId] = useState<string | null>(() =>
     typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("event") : null
   );
+  const bootEventDoneRef = useRef(false);
   const [loaded, setLoaded] = useState(false);
 
   // A ?post=<id> deep-link (Activity notification for a Main Feed post, an
@@ -374,10 +377,13 @@ export function FeedView() {
   // navigated to themselves, and it only ever fires for a room actually in
   // their list — a stale link just leaves them on the list.
   useEffect(() => {
-    if (!bootEventId || active !== "list") return;
-    if (eventChats.some((e) => e.eventId === bootEventId)) setActive(eventKey(bootEventId));
+    if (!bootEventId || bootEventDoneRef.current) return;
+    // Once only: the list refetches when you come back to it, and without this
+    // that refetch reopened the room you'd just left.
+    if (active === eventKey(bootEventId)) bootEventDoneRef.current = true;
+    else if (active === "list" && eventChats.some((e) => e.eventId === bootEventId)) setActive(eventKey(bootEventId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bootEventId, eventChats]);
+  }, [bootEventId, eventChats, active]);
 
   // Load my channels (Main Feed is implicit) + their previews.
   useEffect(() => {
@@ -854,7 +860,7 @@ export function FeedView() {
       <ChatSection label={label}>
         {list.map((ch, i) => (
           <div key={ch.key}>
-            {i > 0 && <div className="ml-[68px] border-t border-border" aria-hidden />}
+            {i > 0 && <div className="ml-[76px] border-t border-border" aria-hidden />}
             <ConversationRow
               emoji={ch.emoji}
               title={ch.title}
@@ -902,9 +908,7 @@ export function FeedView() {
     eventChats.length === 0
   ) {
     return (
-      <div className="space-y-3 pt-1">
-        <PostsView seed={POSTS} showHeading />
-      </div>
+      <PostsView seed={POSTS} />
     );
   }
 
@@ -912,20 +916,16 @@ export function FeedView() {
   if (houseChannel && active === houseChannel.key) {
     return (
       <>
-        <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-background`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
-          <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-background" />
-          <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-            <BackButton
-              label={openedFromHouseRef.current ? "House" : "Feed"}
-              onClick={() => closeChat(() => { if (openedFromHouseRef.current) router.push("/house"); else setActive("list"); })}
-            />
-            <div className="min-w-0 flex-1 text-center">
-              <p className="truncate text-sm font-bold">{houseChannel.emoji} {houseChannel.name}</p>
-            </div>
-            <button type="button" onClick={() => openHouseMembers(houseChannel)} aria-label="Members" className="press flex h-9 w-9 items-center justify-center rounded-full text-foreground/50">
-              ⋯
-            </button>
-          </div>
+        <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
+          <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-card" />
+          <ChatHeader
+            emoji={houseChannel.emoji}
+            title={houseChannel.name}
+            subtitle="Your house"
+            backLabel={openedFromHouseRef.current ? "House" : "Feed"}
+            onBack={() => closeChat(() => { if (openedFromHouseRef.current) router.push("/house"); else setActive("list"); })}
+            onMenu={() => void openHouseMembers(houseChannel)}
+          />
           <div className="min-h-0 flex-1">
             <HouseChat key={houseChannel.key} slug={houseChannel.slug} name={houseChannel.name} emoji={houseChannel.emoji} houseId={houseChannel.houseId} embedded knownMember />
           </div>
@@ -964,26 +964,21 @@ export function FeedView() {
   if (activeChannel) {
     return (
       <>
-        <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-background`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
-          <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-background" />
-          <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-            <BackButton
-              label={fromCommittee ? "Committee" : "Feed"}
-              onClick={() =>
-                closeChat(() => {
-                  if (fromCommittee) router.push(`/committees/${fromCommittee}`);
-                  else setActive("list");
-                })
-              }
-            />
-            <div className="min-w-0 flex-1 text-center">
-              <p className="truncate text-sm font-bold">{activeChannel.emoji} {activeChannel.title}</p>
-              {activeChannel.subtitle && <p className="truncate text-[11px] text-foreground/45">{activeChannel.subtitle}</p>}
-            </div>
-            <button type="button" onClick={() => openMembers(activeChannel)} aria-label="Members" className="press flex h-9 w-9 items-center justify-center rounded-full text-foreground/50">
-              ⋯
-            </button>
-          </div>
+        <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
+          <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-card" />
+          <ChatHeader
+            emoji={activeChannel.emoji}
+            title={activeChannel.title}
+            subtitle={activeChannel.subtitle}
+            backLabel={fromCommittee ? "Committee" : "Feed"}
+            onBack={() =>
+              closeChat(() => {
+                if (fromCommittee) router.push(`/committees/${fromCommittee}`);
+                else setActive("list");
+              })
+            }
+            onMenu={() => void openMembers(activeChannel)}
+          />
           <div className="min-h-0 flex-1">
             <CommitteeChat key={activeChannel.key} slug={activeChannel.slug} name={activeChannel.title} emoji={activeChannel.emoji} area={activeChannel.area} embedded knownMember />
           </div>
@@ -1024,16 +1019,15 @@ export function FeedView() {
   const archivedActive = archivedChannels.find((c) => c.key === active);
   if (archivedActive) {
     return (
-      <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-background`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
-        <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-background" />
-        <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
-          <BackButton label="Feed" onClick={() => closeChat(() => setActive("list"))} />
-          <div className="min-w-0 flex-1 text-center">
-            <p className="truncate text-sm font-bold">🗄️ {archivedActive.title}</p>
-            <p className="truncate text-[11px] text-foreground/45">{archivedActive.subtitle ?? archivedActive.name} · archived</p>
-          </div>
-          <span className="h-9 w-9" aria-hidden />
-        </div>
+      <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
+        <div key={active} aria-hidden className="chat-unmask pointer-events-none absolute inset-0 z-20 bg-card" />
+        <ChatHeader
+          emoji="🗄️"
+          title={archivedActive.title}
+          subtitle={`${archivedActive.subtitle ?? archivedActive.name} · archived`}
+          backLabel="Feed"
+          onBack={() => closeChat(() => setActive("list"))}
+        />
         <div className="min-h-0 flex-1">
           <CommitteeChat key={archivedActive.key} slug={archivedActive.slug} name={archivedActive.title} emoji={archivedActive.emoji} area={archivedActive.area} embedded knownMember readOnly />
         </div>
@@ -1045,17 +1039,19 @@ export function FeedView() {
   const activeEvent = eventChats.find((e) => eventKey(e.eventId) === active);
   if (activeEvent) {
     return (
-      <div className="space-y-3 pt-1">
-        <EventChat
-          key={activeEvent.eventId}
-          eventId={activeEvent.eventId}
-          title={activeEvent.title}
-          emoji={activeEvent.emoji}
-          archived={activeEvent.archived}
-          canPost={activeEvent.canPost}
-          when={eventWhen(activeEvent)}
-          onBack={() => setActive("list")}
-        />
+      <div ref={chatBoxRef} className={`${chatAnim} fixed inset-x-0 top-0 z-50 mx-auto flex max-w-md flex-col bg-card`} style={{ height: "calc(100dvh - 64px)", paddingTop: "var(--safe-top)" }}>
+        <div className="min-h-0 flex-1">
+          <EventChat
+            key={activeEvent.eventId}
+            eventId={activeEvent.eventId}
+            title={activeEvent.title}
+            emoji={activeEvent.emoji}
+            archived={activeEvent.archived}
+            canPost={activeEvent.canPost}
+            when={eventWhen(activeEvent)}
+            onBack={() => closeChat(() => setActive("list"))}
+          />
+        </div>
       </div>
     );
   }
@@ -1063,10 +1059,7 @@ export function FeedView() {
   // Family Feed opened from the list.
   if (active === "posts") {
     return (
-      <div className="space-y-3 pt-1">
-        <BackButton label="Feed" onClick={() => setActive("list")} />
-        <PostsView seed={POSTS} showHeading={false} />
-      </div>
+      <PostsView seed={POSTS} onBack={() => setActive("list")} />
     );
   }
 
@@ -1076,7 +1069,18 @@ export function FeedView() {
   // its rows (not a stack of separate cards), so the list reads clean.
   return (
     <div className="space-y-5 pt-1">
-      <h1 className="px-1 text-lg font-bold">Feed</h1>
+      <h1 className="mb-2 px-1 text-3xl font-bold tracking-tight">Feed</h1>
+
+      {/* Search every conversation at once. Scoped to your own RLS: it only ever
+          surfaces messages you can already see. */}
+      <button
+        type="button"
+        onClick={() => setSearchOpen(true)}
+        className="press flex min-h-11 w-full items-center gap-2 rounded-xl bg-foreground/5 px-3 text-base text-faint"
+      >
+        <Icon name="search" size={18} strokeWidth={2.2} />
+        Search
+      </button>
 
       {/* Family Feed — pinned on top, its own card. Carries the same bell as
           every chat below it (migration 0214): muting it stops new posts buzzing
@@ -1099,11 +1103,11 @@ export function FeedView() {
           going, instead of putting logistics in front of everyone on the feed. */}
       {liveEventChats.length > 0 && (
         <div className="space-y-2">
-          <p className="px-1 text-xs font-bold uppercase tracking-wide text-muted">Events</p>
+          <h2 className="px-1 text-base font-bold">Events</h2>
           <div className="overflow-hidden rounded-2xl bg-card ring-2 ring-accent/45">
             {liveEventChats.map((e, i) => (
               <div key={e.eventId}>
-                {i > 0 && <div className="ml-[68px] border-t border-border" aria-hidden />}
+                {i > 0 && <div className="ml-[76px] border-t border-border" aria-hidden />}
                 <ConversationRow
                   emoji={e.emoji || "📅"}
                   title={e.title}
@@ -1127,7 +1131,7 @@ export function FeedView() {
               event" footnote (see the House-calendar warning above). JSX trims
               whitespace around text nodes; a string expression it cannot touch.
               Don’t "tidy" these back into plain JSX text. */}
-          <p className="px-1 text-[11px] text-faint">
+          <p className="px-1 text-xs text-faint">
             {"RSVP "}
             <span className="font-semibold">Going</span>
             {" or "}
@@ -1155,21 +1159,6 @@ export function FeedView() {
       {renderChannelSection("Lead chats", channels.filter((c) => c.kind === "leads"))}
       {renderChannelSection("Full helping crew", channels.filter((c) => c.kind === "general"))}
       {renderChannelSection("Roles & subcommittees", channels.filter((c) => c.kind === "area"))}
-
-      {/* Search — at the foot of the conversation list. Semantic ("find it
-          without the exact words") and scoped to your own RLS: it only ever
-          surfaces messages you can already see. */}
-      <button
-        type="button"
-        onClick={() => setSearchOpen(true)}
-        className="press flex w-full items-center gap-2 rounded-xl bg-card px-4 py-3 text-sm text-muted"
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-          <circle cx="11" cy="11" r="7" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-        Search all conversations…
-      </button>
 
       {/* Archived chats — a quiet, unobtrusive line at the very bottom. Opens a
           read-only view of a committee/role you were in that's since been
@@ -1236,7 +1225,7 @@ function ArchivedChatsLine({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="press flex w-full items-center justify-center gap-1.5 py-2 text-xs font-medium text-foreground/40"
+        className="press flex w-full items-center justify-center gap-1.5 py-2 text-sm font-medium text-faint"
       >
         🗄️ Archived chats ({total})
         <span className={`transition-transform ${open ? "rotate-90" : ""}`} aria-hidden>›</span>
@@ -1245,7 +1234,7 @@ function ArchivedChatsLine({
         <ChatCard>
           {channels.map((ch, i) => (
             <div key={ch.key}>
-              {i > 0 && <div className="ml-[68px] border-t border-border" aria-hidden />}
+              {i > 0 && <div className="ml-[76px] border-t border-border" aria-hidden />}
               <ConversationRow
                 emoji="🗄️"
                 title={ch.title}
@@ -1257,7 +1246,7 @@ function ArchivedChatsLine({
           ))}
           {eventChats.map((e, i) => (
             <div key={e.eventId}>
-              {(i > 0 || channels.length > 0) && <div className="ml-[68px] border-t border-border" aria-hidden />}
+              {(i > 0 || channels.length > 0) && <div className="ml-[76px] border-t border-border" aria-hidden />}
               <ConversationRow
                 emoji="🗄️"
                 title={e.title}
@@ -1291,27 +1280,6 @@ function formatEventDay(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-}
-
-/**
- * Button twin of BackLink (components/BackLink.tsx) — same markup + classes,
- * but with onClick semantics: these "back" actions swap in-page state
- * (setActive) or conditionally route, which BackLink (href-only, a Link) can't
- * express. If BackLink's styling changes, mirror it here.
- */
-function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="press -ml-1 inline-flex items-center gap-0.5 py-3 text-sm font-semibold text-primary"
-    >
-      <span aria-hidden className="text-lg leading-none">
-        ‹
-      </span>
-      {label}
-    </button>
-  );
 }
 
 /**
@@ -1473,7 +1441,7 @@ function ChatCard({ children }: { children: React.ReactNode }) {
 function ChatSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section className="space-y-1.5">
-      <h2 className="px-3 text-xs font-semibold uppercase tracking-wide text-foreground/45">{label}</h2>
+      <h2 className="px-1 text-base font-bold">{label}</h2>
       <ChatCard>{children}</ChatCard>
     </section>
   );
@@ -1495,34 +1463,46 @@ function ConversationRow({
   onToggleMute?: () => void;
 }) {
   const when = summary?.at ? formatWhen(summary.at) : null;
+  const unread = summary?.unread ?? 0;
   return (
-    <div className="flex items-center gap-2 px-3 py-2.5">
-      <button type="button" onClick={onOpen} className="press flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-xl">{emoji}</span>
+    <div className="flex items-stretch">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-3 text-left active:bg-foreground/5">
+        <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-primary/10 text-2xl">{emoji}</span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-semibold">{title}</span>
-            {summary?.muted && (
-              <span aria-label={summary.mutedUntil ? `Muted until ${formatWhen(summary.mutedUntil)}` : "Muted"} title={summary.mutedUntil ? `Muted until ${formatWhen(summary.mutedUntil)}` : "Muted"}>
-                🔕
-              </span>
-            )}
-            <span className="ml-auto shrink-0 text-[11px] text-foreground/45">{when}</span>
+          <span className="flex items-baseline gap-2">
+            <span className={`min-w-0 flex-1 truncate text-base ${unread ? "font-bold" : "font-semibold"}`}>{title}</span>
+            {when && <span className={`shrink-0 text-xs ${unread && !summary?.muted ? "font-semibold text-accent" : "text-faint"}`}>{when}</span>}
           </span>
-          <span className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-xs text-foreground/55">{summary?.last ?? subtitle ?? ""}</span>
-            {!!summary?.unread && summary.unread > 0 && (
-              <span className={`shrink-0 rounded-full px-1.5 text-[10px] font-bold text-white ${summary.muted ? "bg-foreground/40" : "bg-accent"}`}>
-                {summary.unread > 99 ? "99+" : summary.unread}
+          <span className="mt-0.5 flex items-start gap-2">
+            <span className={`line-clamp-2 min-w-0 flex-1 text-sm leading-snug [overflow-wrap:anywhere] ${unread ? "text-foreground" : "text-muted"}`}>
+              {summary?.last ?? subtitle ?? ""}
+            </span>
+            {unread > 0 && (
+              <span
+                aria-label={`${unread} unread`}
+                className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[0.7rem] font-bold text-white ${summary?.muted ? "bg-faint" : "bg-accent"}`}
+              >
+                {unread > 99 ? "99+" : unread}
               </span>
             )}
           </span>
         </span>
       </button>
-      {onToggleMute && (
-        <button type="button" onClick={onToggleMute} aria-label={summary?.muted ? "Unmute" : "Mute"} className="press shrink-0 rounded-full p-1.5 text-foreground/40">
-          {summary?.muted ? "🔕" : "🔔"}
+      {onToggleMute ? (
+        <button
+          type="button"
+          onClick={onToggleMute}
+          aria-label={
+            summary?.muted
+              ? `Unmute ${title}${summary.mutedUntil ? ` (muted until ${formatWhen(summary.mutedUntil)})` : ""}`
+              : `Mute ${title}`
+          }
+          className={`press flex w-11 shrink-0 items-center justify-center ${summary?.muted ? "text-accent" : "text-foreground/30"}`}
+        >
+          <Icon name={summary?.muted ? "bell-off" : "bell"} size={19} />
         </button>
+      ) : (
+        <span className="w-3 shrink-0" />
       )}
     </div>
   );
