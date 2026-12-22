@@ -3529,6 +3529,9 @@ own; every tap opens the existing `EventSheet` / `HouseStaySheet` / `MemberSheet
   a sheet: the day is highlighted, today is picked by default, and the add buttons
   pre-fill the picked date. Rows hold two bars so month + day fit one phone screen.
   The House calendar still uses a slide-up `DaySheet`; both render `DayDetails`.
+- **Month / List switch** at the top. List is every upcoming item grouped by month
+  (each birthday once, its next one; events as far out as they go), honours the same
+  filters, and is never the default or remembered.
 - **Filters** are chips; the choice is stored per member **on the device**
   (`mlr.calendar.hidden.<uid>`, outside `mlr.cache.*` so sign-out keeps it). It
   stores what's HIDDEN, so a new layer starts visible. "View as" never saves.
