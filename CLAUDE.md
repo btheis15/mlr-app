@@ -2901,6 +2901,11 @@ data, table not migrated yet), so Home never grows an empty box:
   shape, or old phones seed the card with data it can't draw. Pictures and
   wording live in [`WeatherGlyph`](components/WeatherGlyph.tsx); colors are the
   `--color-sky-*` tokens, all deep enough for white text.
+  - **Snow line** ([`lib/snow.ts`](lib/snow.ts), key `snow.v1`): inches on the ground
+    and fallen since July 1. A separate fetch, so it can never cost the forecast. The
+    season total joins Open-Meteo's history (runs days behind) with the last 14 days,
+    stops at the current hour, and is dropped if any day is missing. Both are model
+    estimates. It hides when there's no snow to report.
 - [`WhosUpNorthCard`](components/WhosUpNorthCard.tsx) — members-only strip of
   who's at the resort *today*, reusing Ask-for-Help's presence rule (going to
   an event within its ±2-day window, or an approved cabin stay covering today)
@@ -3864,6 +3869,9 @@ ChatKit, never in one room.**
 - [`LinkedText`](components/LinkedText.tsx) renders @mentions and tappable web links
   for chats, posts and comments. `Avatar`'s `tint` (pass a member id) colors initials.
   Tokens: `--color-bubble` (gray bubbles), `--color-mint` (your own reaction).
+- `ChatHeader` owns the top inset (`--safe-top` + `--band-h`); don't pad the room's box as
+  well. The installed iOS app paints `.ios-top-band` over the top 12px of the screen, so
+  check any full-screen header with `--band-h: 12px`: a normal browser has it at 0.
 - ⚠️ Hooks must stay above a room's early returns: both older rooms had a `useMemo`
   below them, which breaks React's hook order when a room goes from loading to open.
 
