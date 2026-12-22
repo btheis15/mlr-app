@@ -2,24 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { AttendanceStatus, HouseStay, ResortEvent } from "@/lib/types";
-import { useEvents, useHouseCalendar, useSheetDismiss } from "@/lib/hooks";
+import { useEvents, useHouseCalendar, useImpliedStays, useSheetDismiss } from "@/lib/hooks";
 import { Sheet } from "@/components/Sheet";
 import { useDemoDate } from "@/lib/DemoDateProvider";
 import { eventDays, effectiveStatus, EMPTY_SUMMARY, upcomingEvents, isOngoing } from "@/lib/events";
 import { isStayActive, isStayPast, stayLabel, stayHeadCount } from "@/lib/houseCalendar";
-import {
-  fetchHouseMembers,
-  fetchHouseRosterMembers,
-  impliedStays,
-  occupantsOnDay,
-  stayingCount,
-  type HouseMember,
-  type HouseRosterMember,
-  type ImpliedStay,
-} from "@/lib/housePresence";
+import { occupantsOnDay, stayingCount, type ImpliedStay } from "@/lib/housePresence";
+import { WEEKDAYS, monthCells, monthLabel, type MemberBirthday } from "@/lib/calendar";
 import { useEventHosting } from "@/lib/eventHosts";
-import { useCachedResource } from "@/lib/swrCache";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import { formatDateRange, relativeDays } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
 import { PrivateName } from "@/components/Guard";
@@ -35,23 +25,6 @@ import { useIdentity } from "@/components/IdentityProvider";
 // misses a family-wide gathering. Members add their own stays; overlapping stays
 // show who's up at the same time. Reuses the events RSVP surface (EventCard /
 // EventSheet) for the MLR overlay.
-
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
-const pad = (n: number) => String(n).padStart(2, "0");
-const isoOf = (y: number, m0: number, d: number) => `${y}-${pad(m0 + 1)}-${pad(d)}`;
-const MONTH_LABEL = (y: number, m0: number) =>
-  new Date(y, m0, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-
-/** A flat array of ISO-day strings (or null blanks) laid out Sun→Sat for a month. */
-function monthCells(year: number, m0: number): (string | null)[] {
-  const startDow = new Date(year, m0, 1).getDay();
-  const daysInMonth = new Date(year, m0 + 1, 0).getDate();
-  const cells: (string | null)[] = [];
-  for (let i = 0; i < startDow; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(isoOf(year, m0, d));
-  while (cells.length % 7 !== 0) cells.push(null);
-  return cells;
-}
 
 export function HouseCalendar({
   houseId,
@@ -72,7 +45,7 @@ export function HouseCalendar({
   // still enforces author-or-admin on every edit.
   const uid = effectiveUserId;
 
-  const [composer, setComposer] = useState<{ mode: "new" } | { mode: "edit"; stay: HouseStay } | null>(null);
+  const [composer, setComposer] = useState<{ mode: "new"; date?: string } | { mode: "edit"; stay: HouseStay } | null>(null);
   const [openStayId, setOpenStayId] = useState<string | null>(null);
   const [openEventId, setOpenEventId] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -114,47 +87,14 @@ export function HouseCalendar({
   const pastStays = today ? stays.filter((s) => isStayPast(s, today)).reverse() : [];
   const upcomingResort = today ? upcomingEvents(events.events, today) : [];
 
-  // ⚠️ "Who's staying" is not just `house_stays`. A member of this house who's
-  // RSVP'd going to a resort event will be AT the house for it, whether or not
-  // they ever typed a stay — so they belong in the list (see lib/housePresence).
-  // House-scoped cache key; membership is RLS-gated and wiped on signOut.
-  const { data: members } = useCachedResource<HouseMember[]>(
-    isSupabaseConfigured ? `houseMembers.${houseId}` : null,
-    [],
-    () => fetchHouseMembers(houseId),
-    { persist: "local" },
-  );
-  // ⚠️ …and the house's people who have NO app account yet (family_roster,
-  // 0123). They can't RSVP themselves, but a host can add them to an event, and
-  // being assigned to this house means they're staying HERE. Billy is assigned to
-  // MJT House and coming up; before this the calendar didn't know he existed,
-  // because the derivation only looked at `profiles`.
-  const { data: rosterMembers } = useCachedResource<HouseRosterMember[]>(
-    isSupabaseConfigured ? `houseRoster.${houseId}` : null,
-    [],
-    () => fetchHouseRosterMembers(houseId),
-    { persist: "local" },
-  );
-  // Built from each event's `summary.going` rather than a raw attendance list —
-  // `useEvents` doesn't expose the raw rows, and `going` is already rolled up by
-  // `effectiveStatus`, so a Maybe can't leak in on the way through. The rows keep
-  // their `days` map, so the per-day narrowing still works.
-  const goingRows = useMemo(
-    () => Object.values(events.summaries).flatMap((s) => s.going),
-    [events.summaries],
-  );
   // Host-aware event permissions — the same hook /events and Home use, so the
   // shared EventSheet behaves identically wherever it's opened from (this
   // surface previously passed no canManage at all, so it silently had none).
   const eventPerms = useEventHosting(events.events, (e) => isAdmin || (!!uid && e.createdBy === uid));
 
-  const implied = useMemo(
-    () =>
-      today
-        ? impliedStays({ events: events.events, attendance: goingRows, members, rosterMembers, stays, today })
-        : [],
-    [events.events, goingRows, members, rosterMembers, stays, today],
-  );
+  // ⚠️ "Who's staying" is not just `house_stays` — an RSVP to a resort event
+  // counts too. Shared with the Calendar tab; see useImpliedStays.
+  const implied = useImpliedStays({ houseId, events, stays, today });
   // The number on the heading — people, not rows (a stay's extra guest_names are
   // extra people sleeping there, and nobody is double-counted).
   const staying = useMemo(
@@ -174,7 +114,7 @@ export function HouseCalendar({
           >
             ‹
           </button>
-          <h2 className="text-sm font-bold">{MONTH_LABEL(view.y, view.m0)}</h2>
+          <h2 className="text-sm font-bold">{monthLabel(view.y, view.m0)}</h2>
           <button
             onClick={() => shiftMonth(1)}
             aria-label="Next month"
@@ -310,6 +250,7 @@ export function HouseCalendar({
           houseName={houseName}
           memberName={user?.name ?? "You"}
           stay={composer.mode === "edit" ? composer.stay : null}
+          initialDate={composer.mode === "new" ? composer.date : undefined}
           onSave={(input) =>
             composer.mode === "edit" ? editStay(composer.stay.id, input) : addStay(input)
           }
@@ -367,8 +308,8 @@ export function HouseCalendar({
           onAdd={
             canWrite
               ? () => {
+                  setComposer({ mode: "new", date: openDay });
                   setOpenDay(null);
-                  setComposer({ mode: "new" });
                 }
               : undefined
           }
@@ -491,19 +432,27 @@ function StayRow({
   );
 }
 
-/** A single day's roster — who's up + what resort event falls that day. */
-function DaySheet({
+/** A single day's roster — who's up + what resort event falls that day. Shared
+ *  with the Calendar tab, which also passes birthdays and can switch the house
+ *  section off (its layer is hidden, or the viewer isn't in a house). */
+export function DaySheet({
   day,
   stays,
   implied,
   events,
+  birthdays = [],
+  showHouse = true,
   today,
   onOpenStay,
   onOpenEvent,
+  onOpenBirthday,
   onAdd,
   onClose,
 }: {
   day: string;
+  birthdays?: MemberBirthday[];
+  showHouse?: boolean;
+  onOpenBirthday?: (person: MemberBirthday) => void;
   /** Real stays overlapping this day (already filtered by the caller). */
   stays: HouseStay[];
   /** Derived stays overlapping this day — the half this sheet used to ignore. */
@@ -526,6 +475,25 @@ function DaySheet({
   });
   return (
     <DaySheetShell heading={heading} onClose={onClose} onAdd={onAdd}>
+      {!showHouse && events.length === 0 && birthdays.length === 0 && (
+        <p className="px-0.5 text-sm text-muted">Nothing on your calendar this day.</p>
+      )}
+      {birthdays.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="px-0.5 text-xs font-bold uppercase tracking-wide text-faint">Birthdays</p>
+          {birthdays.map((b) => (
+            <button
+              key={b.id}
+              onClick={() => onOpenBirthday?.(b)}
+              className="press flex w-full items-center gap-2 rounded-xl bg-card p-2.5 text-left text-sm ring-1 ring-border"
+            >
+              <Avatar name={b.name} url={b.avatarUrl} size={28} />
+              <span className="min-w-0 flex-1 truncate font-medium">{b.name}</span>
+              <span aria-hidden>🎂</span>
+            </button>
+          ))}
+        </div>
+      )}
       {events.length > 0 && (
         <div className="space-y-1.5">
           <p className="px-0.5 text-xs font-bold uppercase tracking-wide text-faint">Resort events</p>
@@ -549,6 +517,7 @@ function DaySheet({
           that an RSVP to a resort event counts as being at the house. Neither
           derives it now: both call occupantsOnDay(), so they cannot disagree
           again. */}
+      {showHouse && (
       <div className="space-y-1.5">
         <p className="px-0.5 text-xs font-bold uppercase tracking-wide text-faint">
           Staying ({occupants.length})
@@ -613,6 +582,7 @@ function DaySheet({
           )
         )}
       </div>
+      )}
     </DaySheetShell>
   );
 }

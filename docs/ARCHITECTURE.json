@@ -75,6 +75,7 @@
       { "path": "/committees/[slug]/chat", "file": "CommitteeChatRoute -> CommitteeChat", "purpose": "Standalone full-screen committee General chat", "auth": "membership-gated", "params": "slug, dynamicParams=true" },
       { "path": "/people", "file": "PeopleDirectory + EmailMembersSection", "purpose": "Member directory + email-a-group", "auth": "SignInWall (self-wrapped)" },
       { "path": "/polls", "file": "PollsView + PollComposer", "purpose": "Family voting booth (distinct from in-chat quick polls)", "auth": "SignInWall" },
+      { "path": "/calendar", "file": "CalendarView", "purpose": "Calendar tab — birthdays + MLR events + the viewer's house on one month grid + list, each layer switchable (lib/calendar.ts)", "auth": "public; birthdays/house layers are members-only" },
       { "path": "/house", "file": "HouseHub", "purpose": "House Hub — calendar/chat/lists/to-do for the viewer's house", "auth": "is_house_member gate", "params": "reads ?house=<slug> client-side (NOT a route segment)" },
       { "path": "/house/calendar", "file": "HouseCalendarScreen", "purpose": "Full house calendar (month grid + agenda + resort-event overlay)", "auth": "house-member", "params": "?house=<slug>" },
       { "path": "/house/lists", "file": "HouseListsScreen -> HouseLists", "purpose": "The house's shared lists (groceries, checklists, packing) — one flexible shape, any member may add/check/edit/delete any item", "auth": "house-member", "params": "?house=<slug>" },
@@ -101,11 +102,11 @@
     ],
 
     "navigation": {
-      "tabs": { "component": "components/TabBar.tsx", "order": ["Home /", "Feed /posts", "Family Fest /family-fest", "Activity /notifications", "Profile /profile"], "notes": "TABS array is the single source of truth. Family Fest tab shows a live-dot during isLive/isWrap + wears --color-fest. Activity shows a red unread badge (useUnreadNotifications). Bar auto-hides when the keyboard opens. Icons are hand-rolled SVG (Icon.tsx), no emoji chrome." },
+      "tabs": { "component": "components/TabBar.tsx", "order": ["Home /", "Feed /posts", "Family Fest /family-fest", "Calendar /calendar", "Activity /notifications", "Profile /profile"], "notes": "TABS array is the single source of truth. Family Fest tab shows a live-dot during isLive/isWrap + wears --color-fest. Activity shows a red unread badge (useUnreadNotifications). Bar auto-hides when the keyboard opens. Icons are hand-rolled SVG (Icon.tsx), no emoji chrome." },
       "header": { "component": "components/AppHeader.tsx", "notes": "Renders ONLY on Home (usePathname()==='/'); null elsewhere (each route carries its own h1/BackLink). Centered green MLR cabin logo, sized via a CSS clamp refined at runtime against a 'fit anchor'. id='app-logo' is the SplashIntro FLIP landing target." },
       "backNav": { "components": ["BackLink.tsx (Link, '‹ Label')", "BackButton (button-twin in FeedView for in-place chat close)"], "notes": "ScrollReset resets #app-scroll on every route change. Chat rooms in FeedView are NOT routes — 'Back' is a state transition (active->'list') animated via chat-push/chat-pop CSS." },
       "keyNavEdges": [
-        "TabBar -> /, /posts, /family-fest, /notifications, /profile",
+        "TabBar -> /, /posts, /family-fest, /calendar, /notifications, /profile",
         "Home HouseHubCard -> /house  (then HouseHub 'House chat' card -> /posts?house=<slug>)  [TWO HOPS to house chat — still the open tunnel gap]",
         "Home AdminDashboardCard -> /admin",
         "Home HomeQuickActions -> /events, /committees, /people, /help-requests, /local-places, /request-stay",

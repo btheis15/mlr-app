@@ -15,6 +15,8 @@ const TABS = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/posts", label: "Feed", icon: "feed" },
   { href: "/family-fest", label: "Family Fest", icon: "fest" },
+  // Birthdays + MLR events + your house on one month view (/calendar).
+  { href: "/calendar", label: "Calendar", icon: "calendar" },
   // The Activity feed — everything that happened involving you. Tab label and
   // page title are aligned on "Activity" (one name per thing).
   { href: "/notifications", label: "Activity", icon: "bell" },
@@ -94,7 +96,7 @@ export function TabBar() {
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
                 onClick={() => haptic("light")}
-                className={`press flex flex-col items-center gap-0.5 py-2 text-[11px] transition-colors ${color}`}
+                className={`press flex flex-col items-center gap-0.5 whitespace-nowrap py-2 text-[11px] transition-colors ${color}`}
               >
                 <span className="relative">
                   {/* Active = bolder stroke + a spring pop. The pop replays on

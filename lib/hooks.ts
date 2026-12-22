@@ -45,6 +45,14 @@ import {
   type StayInput,
 } from "@/lib/houseCalendar";
 import {
+  fetchHouseMembers,
+  fetchHouseRosterMembers,
+  impliedStays,
+  type HouseMember,
+  type HouseRosterMember,
+  type ImpliedStay,
+} from "@/lib/housePresence";
+import {
   addHouseListItem,
   clearCheckedHouseListItems,
   createHouseList,
@@ -1126,6 +1134,47 @@ export function useHouseCalendar(houseId: string | null): {
     editStay,
     removeStay,
   };
+}
+
+/**
+ * Housemates expected at the house because of an event RSVP, not a typed stay
+ * (lib/housePresence has the rules). Shared by the House calendar and the
+ * Calendar tab so they can't disagree about who's staying. Pass the caller's own
+ * `useEvents()` result and stays — this only adds the two membership reads:
+ * members with an account, plus the house's people who aren't on the app yet
+ * (family_roster, 0123), whom a host can still add to an event.
+ */
+export function useImpliedStays({
+  houseId,
+  events,
+  stays,
+  today,
+}: {
+  houseId: string | null;
+  events: Pick<UseEvents, "events" | "summaries">;
+  stays: HouseStay[];
+  today: string | null;
+}): ImpliedStay[] {
+  // House-scoped cache keys; membership is RLS-gated and wiped on signOut.
+  const { data: members } = useCachedResource<HouseMember[]>(
+    isSupabaseConfigured && houseId ? `houseMembers.${houseId}` : null,
+    [],
+    () => fetchHouseMembers(houseId),
+    { persist: "local" },
+  );
+  const { data: rosterMembers } = useCachedResource<HouseRosterMember[]>(
+    isSupabaseConfigured && houseId ? `houseRoster.${houseId}` : null,
+    [],
+    () => fetchHouseRosterMembers(houseId),
+    { persist: "local" },
+  );
+  return useMemo(() => {
+    if (!today || !houseId) return [];
+    // `summary.going` is already rolled up by effectiveStatus, so a Maybe can't
+    // leak in; the rows keep their `days` map for per-day narrowing.
+    const attendance = Object.values(events.summaries).flatMap((s) => s.going);
+    return impliedStays({ events: events.events, attendance, members, rosterMembers, stays, today });
+  }, [houseId, events.events, events.summaries, members, rosterMembers, stays, today]);
 }
 
 /**

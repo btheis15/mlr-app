@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { BackLink } from "@/components/BackLink";
 import { ComingSoonCTA } from "@/components/ComingSoonCTA";
 import { SkeletonList } from "@/components/Skeleton";
@@ -129,6 +130,9 @@ export default function EventsPage() {
         <p className="text-sm text-foreground/60">
           What&rsquo;s coming up Up North — let everyone know if you&rsquo;re Going, Maybe, or can&rsquo;t make it.
         </p>
+        <Link href="/calendar" className="press inline-block py-1 text-sm font-semibold text-primary">
+          See it all on a calendar ›
+        </Link>
       </header>
 
       {!isSupabaseConfigured && (

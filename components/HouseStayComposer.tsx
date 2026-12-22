@@ -18,6 +18,7 @@ export function HouseStayComposer({
   houseName,
   memberName,
   stay,
+  initialDate,
   onSave,
   onClose,
 }: {
@@ -26,6 +27,8 @@ export function HouseStayComposer({
   memberName: string;
   /** Editing an existing stay, or null to add a new one. */
   stay?: HouseStay | null;
+  /** Pre-fill a new stay's dates (the day it was added from). Defaults to today. */
+  initialDate?: string;
   /** Persist — returns an error message string on failure, or nothing on success. */
   onSave: (input: StayInput) => Promise<{ error?: string }>;
   onClose: () => void;
@@ -36,8 +39,8 @@ export function HouseStayComposer({
 
   const editing = !!stay;
   const [title, setTitle] = useState(stay?.title ?? "");
-  const [start, setStart] = useState(stay?.startDate ?? today ?? "");
-  const [end, setEnd] = useState(stay?.endDate ?? stay?.startDate ?? today ?? "");
+  const [start, setStart] = useState(stay?.startDate ?? initialDate ?? today ?? "");
+  const [end, setEnd] = useState(stay?.endDate ?? stay?.startDate ?? initialDate ?? today ?? "");
   const [note, setNote] = useState(stay?.note ?? "");
   const [guests, setGuests] = useState<string[]>(stay?.guestNames ?? []);
   const [guestDraft, setGuestDraft] = useState("");
