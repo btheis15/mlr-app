@@ -1,45 +1,61 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "@/components/Icon";
+import { describeWeather, WeatherGlyph, type Sky } from "@/components/WeatherGlyph";
+import { formatHour } from "@/lib/format";
 import { useCachedResource } from "@/lib/swrCache";
 
-// Open-Meteo, no API key needed. Lat/long is Tomahawk, WI (the resort).
-// forecast_days=6 → today (index 0, used for the current hi/lo) + the next 5
-// days for the strip below.
+// Open-Meteo, no API key needed. Lat/long is Tomahawk, WI (the resort). Every
+// time it returns is Central wall-clock ("2026-01-05T16:00"), so hours are read
+// straight off the string and never go through the viewer's own timezone.
 const FORECAST_URL =
-  "https://api.open-meteo.com/v1/forecast?latitude=45.53492&longitude=-89.69830&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=6";
+  "https://api.open-meteo.com/v1/forecast?latitude=45.53492&longitude=-89.69830" +
+  "&current=temperature_2m,apparent_temperature,is_day,weather_code,wind_speed_10m" +
+  "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
+  "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,sunrise,sunset" +
+  "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago&forecast_days=6";
 
 const CACHE_MS = 30 * 60 * 1000; // 30 minutes
+const HOURS_SHOWN = 12;
+
+interface HourForecast {
+  label: string;
+  temp: number;
+  code: number;
+  night: boolean;
+  precipProb: number | null;
+}
 
 interface DayForecast {
-  day: string; // "Mon", "Tue", …
+  /** "Today", "Mon", "Tue", … */
+  day: string;
   hi: number;
   lo: number;
   code: number;
-  /** Chance of precipitation, 0-100, that day's max — omitted if Open-Meteo didn't return it. */
+  /** Chance of precipitation, 0-100, that day's max. */
   precipProb: number | null;
 }
 
 interface WeatherSnapshot {
-  ts: number;
   temp: number;
-  hi: number;
-  lo: number;
+  feels: number | null;
+  wind: number | null;
   code: number;
-  /** Next 5 days, excluding today. */
-  forecast: DayForecast[];
+  night: boolean;
+  /** "4:18 PM", with which one it is: whichever comes next. */
+  sun: { label: "Sunrise" | "Sunset"; time: string } | null;
+  hours: HourForecast[];
+  /** Today first. Never empty. */
+  days: DayForecast[];
 }
 
-/** WMO weather-code → one of the design's seven emoji buckets. */
-function weatherEmoji(code: number): string {
-  if (code === 0) return "☀️";
-  if (code === 1 || code === 2) return "🌤";
-  if (code === 3) return "☁️";
-  if (code === 45 || code === 48) return "🌫";
-  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "🌧";
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "❄️";
-  if (code >= 95) return "⛈";
-  return "☁️";
+const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
+
+/** "2026-01-05T16:18" → "4:18 PM". */
+function clock(iso: string): string {
+  const h = Number(iso.slice(11, 13));
+  return formatHour(h).replace(" ", `:${iso.slice(14, 16)} `);
 }
 
 /** Fetch + validate the Open-Meteo forecast. THROWS on any failure (bad
@@ -49,50 +65,108 @@ async function fetchWeather(): Promise<WeatherSnapshot> {
   const res = await fetch(FORECAST_URL, { cache: "no-store" });
   if (!res.ok) throw new Error("weather fetch failed");
   const data = await res.json();
-  const temp = data?.current?.temperature_2m;
-  const code = data?.current?.weather_code;
-  const hi = data?.daily?.temperature_2m_max?.[0];
-  const lo = data?.daily?.temperature_2m_min?.[0];
-  if (typeof temp !== "number" || typeof code !== "number" || typeof hi !== "number" || typeof lo !== "number") {
-    throw new Error("weather response malformed");
-  }
-  const dailyTimes: string[] = data?.daily?.time ?? [];
-  const dailyHi: number[] = data?.daily?.temperature_2m_max ?? [];
-  const dailyLo: number[] = data?.daily?.temperature_2m_min ?? [];
-  const dailyCode: number[] = data?.daily?.weather_code ?? [];
-  const dailyPrecip: number[] = data?.daily?.precipitation_probability_max ?? [];
-  const forecast: DayForecast[] = [];
-  for (let i = 1; i < dailyTimes.length && forecast.length < 5; i++) {
-    if (typeof dailyHi[i] !== "number" || typeof dailyLo[i] !== "number" || typeof dailyCode[i] !== "number") continue;
-    forecast.push({
-      day: new Date(`${dailyTimes[i]}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" }),
-      hi: dailyHi[i],
-      lo: dailyLo[i],
-      code: dailyCode[i],
-      precipProb: typeof dailyPrecip[i] === "number" ? dailyPrecip[i] : null,
+  const cur = data?.current ?? {};
+  const temp = num(cur.temperature_2m);
+  const code = num(cur.weather_code);
+
+  const d = data?.daily ?? {};
+  const days: DayForecast[] = [];
+  ((d.time ?? []) as string[]).forEach((date, i) => {
+    const hi = num(d.temperature_2m_max?.[i]);
+    const lo = num(d.temperature_2m_min?.[i]);
+    const dayCode = num(d.weather_code?.[i]);
+    if (hi === null || lo === null || dayCode === null) return;
+    days.push({
+      day: i === 0 ? "Today" : new Date(`${date}T00:00:00`).toLocaleDateString("en-US", { weekday: "short" }),
+      hi,
+      lo,
+      code: dayCode,
+      precipProb: num(d.precipitation_probability_max?.[i]),
+    });
+  });
+  if (temp === null || code === null || days[0]?.day !== "Today") throw new Error("weather response malformed");
+
+  const now: string = typeof cur.time === "string" ? cur.time : "";
+  const h = data?.hourly ?? {};
+  const times: string[] = h.time ?? [];
+  const start = now ? times.findIndex((t) => t.slice(0, 13) === now.slice(0, 13)) : -1;
+  const hours: HourForecast[] = [];
+  for (let i = start; start >= 0 && i < times.length && hours.length < HOURS_SHOWN; i++) {
+    const t = num(h.temperature_2m?.[i]);
+    const c = num(h.weather_code?.[i]);
+    if (t === null || c === null) continue;
+    const first = i === start;
+    hours.push({
+      label: first ? "Now" : formatHour(Number(times[i].slice(11, 13))),
+      // The first one is right now, so it has to agree with the big number.
+      temp: first ? temp : t,
+      code: first ? code : c,
+      night: (first ? cur.is_day : h.is_day?.[i]) === 0,
+      precipProb: num(h.precipitation_probability?.[i]),
     });
   }
-  return { ts: Date.now(), temp, hi, lo, code, forecast };
+
+  const nextSun = (
+    [
+      ["Sunrise", d.sunrise?.[0]],
+      ["Sunset", d.sunset?.[0]],
+      ["Sunrise", d.sunrise?.[1]],
+    ] as ["Sunrise" | "Sunset", unknown][]
+  ).find(([, t]) => now && typeof t === "string" && t > now);
+
+  return {
+    temp,
+    feels: num(cur.apparent_temperature),
+    wind: num(cur.wind_speed_10m),
+    code,
+    night: cur.is_day === 0,
+    sun: nextSun ? { label: nextSun[0], time: clock(nextSun[1] as string) } : null,
+    hours,
+    days,
+  };
 }
 
+// Whole literals, so Tailwind can see them.
+const SKY_BG = {
+  clear: "from-sky-clear-top to-sky-clear-low",
+  cloud: "from-sky-cloud-top to-sky-cloud-low",
+  wet: "from-sky-wet-top to-sky-wet-low",
+  night: "from-sky-night-top to-sky-night-low",
+};
+function skyBg(sky: Sky, night: boolean): string {
+  if (night) return SKY_BG.night;
+  if (sky === "clear" || sky === "partly") return SKY_BG.clear;
+  return sky === "rain" || sky === "storm" || sky === "ice" ? SKY_BG.wet : SKY_BG.cloud;
+}
+
+/** A row of pines, drawn once: [center x, half width, height]. */
+const PINES = [
+  [6, 11, 25], [22, 9, 17], [38, 12, 29], [56, 9, 19], [71, 10, 23], [88, 8, 14], [103, 9, 18], [120, 8, 13],
+  [137, 9, 16], [154, 8, 12], [171, 9, 15], [189, 8, 12], [206, 9, 17], [224, 8, 13], [241, 9, 16], [259, 8, 14],
+  [275, 9, 19], [292, 10, 23], [309, 9, 17], [326, 12, 28], [344, 10, 21], [361, 13, 32], [380, 10, 22], [396, 11, 27],
+]
+  .map(([x, w, h]) => {
+    const y = (f: number) => (36 - h * f).toFixed(1);
+    return `M${x} ${y(1)}L${x + w * 0.5} ${y(0.62)}H${x + w * 0.28}L${x + w * 0.78} ${y(0.3)}H${x + w * 0.45}L${x + w} 36H${x - w}L${x - w * 0.45} ${y(0.3)}H${x - w * 0.78}L${x - w * 0.28} ${y(0.62)}H${x - w * 0.5}Z`;
+  })
+  .join("");
+
+const STARS = [[118, 6], [176, 8], [221, 5], [268, 9], [286, 27], [306, 14], [276, 46], [298, 62], [330, 6], [385, 13], [16, 9], [64, 6]];
+
+const deg = (n: number) => `${Math.round(n) || 0}°`;
+
 /**
- * Compact "what's it like Up North" strip — current temp + today's hi/lo for
- * Tomahawk, WI, via Open-Meteo (no key, no backend). Collapsed to one row by
- * default; tapping it reveals a 5-day-forecast row underneath (same
- * "collapsed card that expands on tap" idiom as WorkChecklist — plain
- * conditional render, no animation). Public — no sign-in gate. Caches the
- * result via the shared SWR cache (localStorage, 30-minute TTL) so the strip
- * paints instantly on a cold open and tab-hopping doesn't blank it; a
- * background revalidate keeps it current. Renders nothing before the first
- * successful fetch — this is a nice-to-have, never worth an error state or
- * empty shell.
+ * "What's it like Up North": a sky that matches the weather and time of day over
+ * a pine treeline, with the current temperature for Tomahawk, WI (Open-Meteo, no
+ * key, no backend). Tapping it opens the next 12 hours and six days underneath.
  *
- * Usage: `<WeatherCard />` — anywhere on Home, no props, public (works for
- * guests too).
+ * Public, no sign-in gate. Cached through the shared SWR cache (localStorage,
+ * 30-minute TTL) so it paints instantly on a cold open. Renders nothing before
+ * the first successful fetch: this is a nice-to-have, never worth an error state.
  */
 export function WeatherCard() {
   const { data: snap } = useCachedResource<WeatherSnapshot | null>(
-    "weather",
+    "weather.v2", // bump when WeatherSnapshot changes shape
     null,
     fetchWeather,
     { persist: "local", ttlMs: CACHE_MS },
@@ -101,54 +175,133 @@ export function WeatherCard() {
 
   if (!snap) return null;
 
-  const hasForecast = snap.forecast.length > 0;
+  const { sky, label } = describeWeather(snap.code);
+  const today = snap.days[0];
+  const weekLo = Math.min(snap.temp, ...snap.days.map((d) => d.lo));
+  const weekHi = Math.max(snap.temp, ...snap.days.map((d) => d.hi));
+  const at = (t: number) => ((t - weekLo) / Math.max(1, weekHi - weekLo)) * 100;
+  const facts = [
+    snap.feels !== null && { label: "Feels like", value: deg(snap.feels) },
+    snap.wind !== null && { label: "Wind", value: `${Math.round(snap.wind)} mph` },
+    snap.sun && { label: snap.sun.label, value: snap.sun.time },
+  ].filter((f) => !!f);
 
   return (
-    <div className="rounded-2xl bg-card ring-1 ring-border">
+    <section aria-label="Weather in Tomahawk" className="overflow-hidden rounded-2xl bg-sky-ground text-white shadow-sm">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        disabled={!hasForecast}
-        className="press flex w-full items-center gap-3 p-4 text-left"
+        className={`relative block w-full bg-gradient-to-b text-left ${skyBg(sky, snap.night)}`}
       >
-        <span aria-hidden className="text-3xl leading-none">
-          {weatherEmoji(snap.code)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{Math.round(snap.temp)}° Up North</p>
-          <p className="mt-0.5 text-xs text-foreground/60">
-            H {Math.round(snap.hi)}° / L {Math.round(snap.lo)}°
-          </p>
-        </div>
-        <p className="shrink-0 text-xs italic text-faint">Tomahawk, WI</p>
-        {hasForecast && (
-          <span
-            aria-hidden
-            className={`shrink-0 text-faint transition-transform duration-[var(--dur-tap)] ease-[var(--ease-spring)] ${open ? "rotate-90" : ""}`}
-          >
-            ›
-          </span>
+        {snap.night && (sky === "clear" || sky === "partly") && (
+          <svg aria-hidden className="absolute inset-0 h-full w-full fill-white/70" viewBox="0 0 400 110" preserveAspectRatio="xMidYMin slice">
+            {STARS.map(([x, y], i) => (
+              <circle key={x} cx={x} cy={y} r={i % 3 ? 0.9 : 1.4} />
+            ))}
+          </svg>
         )}
+        <svg aria-hidden className="absolute inset-x-0 bottom-4 h-9 w-full fill-sky-ground" viewBox="0 0 400 36" preserveAspectRatio="xMidYMax slice">
+          <path d={PINES} />
+          <path d="M0 32h400v4H0z" />
+        </svg>
+
+        <span aria-hidden className="absolute inset-x-0 -bottom-px h-4.5 bg-sky-ground" />
+
+        <span className="relative flex items-center gap-3 px-4 pb-11 pt-3.5">
+          <span className="text-5xl font-light leading-none max-[359px]:text-4xl tracking-tighter tabular-nums">{deg(snap.temp)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold leading-tight">{label}</span>
+            <span className="mt-0.5 block truncate text-sm leading-tight">Tomahawk</span>
+            <span className="mt-0.5 block text-sm leading-tight tabular-nums">
+              <span className="whitespace-nowrap">H {deg(today.hi)}</span>{" "}
+              <span className="whitespace-nowrap">L {deg(today.lo)}</span>
+            </span>
+          </span>
+          <WeatherGlyph sky={sky} night={snap.night} size={48} />
+        </span>
+        <span aria-hidden className={`absolute bottom-0 left-1/2 -ml-2.5 transition-transform ${open ? "-rotate-90" : "rotate-90"}`}>
+          <Icon name="chevron" size={20} strokeWidth={2.4} />
+        </span>
       </button>
 
-      {open && hasForecast && (
-        <div className="grid grid-cols-5 gap-1 border-t border-border/60 px-4 pb-4 pt-3">
-          {snap.forecast.map((d, i) => (
-            <div key={i} className="flex flex-col items-center gap-0.5">
-              <span className="text-[11px] font-medium text-foreground/60">{d.day}</span>
-              <span aria-hidden className="text-base leading-none">
-                {weatherEmoji(d.code)}
-              </span>
-              <span className="text-[11px] font-semibold tabular-nums">{Math.round(d.hi)}°</span>
-              <span className="text-[11px] tabular-nums text-faint">{Math.round(d.lo)}°</span>
-              {d.precipProb != null && (
-                <span className="text-[11px] tabular-nums text-lake">💧{d.precipProb}%</span>
-              )}
-            </div>
-          ))}
+      {open && (
+        <div className="space-y-3 px-4 pb-4 pt-2">
+          {facts.length > 0 && (
+            <dl className="flex justify-between gap-2">
+              {facts.map((f) => (
+                <div key={f.label}>
+                  <dt className="text-xs text-white/75">{f.label}</dt>
+                  <dd className="text-base font-semibold tabular-nums">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          {snap.hours.length > 0 && (
+            <ul aria-label="Next 12 hours" className="-mx-4 flex gap-1 overflow-x-auto border-y border-white/15 px-3 py-3 [scrollbar-width:none]">
+              {snap.hours.map((h) => (
+                <li key={h.label} className="flex w-13 shrink-0 flex-col items-center gap-1">
+                  <span className="whitespace-nowrap text-xs font-medium text-white/85">{h.label}</span>
+                  <WeatherGlyph sky={describeWeather(h.code).sky} night={h.night} size={28} />
+                  <span className="sr-only">{describeWeather(h.code).label}</span>
+                  <span className="text-base font-semibold tabular-nums">{deg(h.temp)}</span>
+                  <Chance pct={h.precipProb} />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <ul aria-label="Next six days" className="@container space-y-1.5">
+            {snap.days.map((d, i) => (
+              <li key={d.day} className="flex items-center gap-2 text-base tabular-nums">
+                <span className="w-13 shrink-0 font-medium">{d.day}</span>
+                <WeatherGlyph sky={describeWeather(d.code).sky} size={28} />
+                <span className="sr-only">{describeWeather(d.code).label}</span>
+                <span className="w-9 shrink-0">
+                  <Chance pct={d.precipProb} />
+                </span>
+                <span className="w-9 shrink-0 text-right text-white/75">
+                  <span className="sr-only">Low </span>
+                  {deg(d.lo)}
+                </span>
+                {/* Where this day sits in the week's range; the dot is right now. Hidden
+                    when a small phone or large text leaves no room to read it. */}
+                <span aria-hidden className="relative h-1.5 min-w-0 flex-1 rounded-full bg-white/15 @max-[16rem]:invisible">
+                  <span
+                    className="absolute inset-y-0 rounded-full bg-gradient-to-r from-sky-drop to-sky-sun"
+                    style={{ left: `${at(d.lo)}%`, right: `${100 - at(d.hi)}%` }}
+                  />
+                  {i === 0 && (
+                    <span
+                      className="absolute -top-0.5 -ml-1.25 h-2.5 w-2.5 rounded-full bg-white ring-2 ring-sky-ground"
+                      style={{ left: `${at(snap.temp)}%` }}
+                    />
+                  )}
+                </span>
+                <span className="w-9 shrink-0 text-right font-semibold">
+                  <span className="sr-only">High </span>
+                  {deg(d.hi)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
-    </div>
+    </section>
+  );
+}
+
+/** Chance of rain or snow. Keeps its line when there's nothing worth saying, so
+ *  the rows and columns stay lined up. */
+function Chance({ pct }: { pct: number | null }) {
+  return (
+    <span className="block h-4 text-xs font-semibold leading-4 text-sky-drop">
+      {pct !== null && pct >= 10 && (
+        <>
+          {pct}%<span className="sr-only"> chance of rain or snow</span>
+        </>
+      )}
+    </span>
   );
 }

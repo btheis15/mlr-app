@@ -178,8 +178,8 @@
     },
 
     "components": {
-      "note": "170 components total (grew from 147 since the last pass). Grouped by domain. Shared-UI primitives are the reuse foundation. Chat = HouseChat + CommitteeChat + EventChat share one look via ChatKit (rows, composer, header, hold menu) and LinkedText; each room still owns its data and permissions (see improvementOpportunities W1).",
-      "home": ["ActivePollCard", "BirthdaysCard", "CalloutCard", "CalloutStack", "HomePreFestCards", "HomeQuickActions", "HomeSignInCTA", "HomeSpotlight", "OnThisDayCard", "WeatherCard", "WelcomeCard", "WhosUpNorthCard"],
+      "note": "171 components total (grew from 147 since the last pass). Grouped by domain. Shared-UI primitives are the reuse foundation. Chat = HouseChat + CommitteeChat + EventChat share one look via ChatKit (rows, composer, header, hold menu) and LinkedText; each room still owns its data and permissions (see improvementOpportunities W1).",
+      "home": ["ActivePollCard", "BirthdaysCard", "CalloutCard", "CalloutStack", "HomePreFestCards", "HomeQuickActions", "HomeSignInCTA", "HomeSpotlight", "OnThisDayCard", "WeatherCard", "WeatherGlyph", "WelcomeCard", "WhosUpNorthCard"],
       "house": ["HouseCalendar", "HouseCalendarScreen", "HouseChat", "HouseHub", "HouseHubCard", "HouseLists", "HouseListsScreen", "HouseStayComposer", "HouseStaySheet", "MjtHouseDuesCard", "MjtHouseDuesScreen"],
       "committees": ["ChatEntryButton", "CommitteeChat", "CommitteeChatRoute", "CommitteeDetail", "CommitteeEmailMembers", "CommitteeJoin", "CommitteeList", "CommitteeMemberContact", "CommitteeMembers", "CommitteeRoster"],
       "family-fest": ["ActivityDetailsEditSheet", "DinnerDetailsEditSheet", "FamilyFestNav", "FamilyFestSpotlight", "FestCommitteesLink", "FestCover", "FestDinnerDetail", "FestDuesCalculator", "FestDuesCallout", "FestPlanner", "FestRsvp", "FestScheduleDetail", "FestStatus", "FestThemeSync", "FestWeek", "PayView", "ScheduleDetailsEditSheet", "ScheduleSignupSlots", "SignupRosterSheet"],

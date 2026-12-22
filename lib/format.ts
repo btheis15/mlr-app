@@ -331,3 +331,8 @@ export function groupByDay<T>(items: T[], getTs: (item: T) => string | number | 
   }
   return groups;
 }
+
+/** "3 PM" from the hour (0-23) of a wall-clock time. No Date, no timezone. */
+export function formatHour(hour: number): string {
+  return `${hour % 12 || 12} ${hour < 12 ? "AM" : "PM"}`;
+}

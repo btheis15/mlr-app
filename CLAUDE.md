@@ -2892,10 +2892,15 @@ Below the quick-actions grid, Home carries a run of light, **self-hiding
 garnish cards** — each renders nothing when it has nothing to say (guest, no
 data, table not migrated yet), so Home never grows an empty box:
 
-- [`WeatherCard`](components/WeatherCard.tsx) — today's temp + forecast for the
-  lake, from **Open-Meteo** (no API key), fixed lat/long for Tomahawk, WI,
-  cached via the shared SWR cache (`mlr.cache.v1.weather`, localStorage,
-  30-minute TTL).
+- [`WeatherCard`](components/WeatherCard.tsx) — first thing on Home: a sky that
+  matches the weather and time of day over a pine treeline, with the temperature
+  and today's high/low; tap for feels-like / wind / next sunrise or sunset, 12
+  hours and six days. From **Open-Meteo** (no API key), fixed lat/long for
+  Tomahawk, WI, cached via the shared SWR cache (`mlr.cache.v1.weather.v2`,
+  localStorage, 30-minute TTL). ⚠️ Bump that key when `WeatherSnapshot` changes
+  shape, or old phones seed the card with data it can't draw. Pictures and
+  wording live in [`WeatherGlyph`](components/WeatherGlyph.tsx); colors are the
+  `--color-sky-*` tokens, all deep enough for white text.
 - [`WhosUpNorthCard`](components/WhosUpNorthCard.tsx) — members-only strip of
   who's at the resort *today*, reusing Ask-for-Help's presence rule (going to
   an event within its ±2-day window, or an approved cabin stay covering today)
