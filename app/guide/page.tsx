@@ -112,7 +112,8 @@ export default function GuidePage() {
         <p>
           The <b>quick actions grid</b> is always visible and is the fastest
           way to get anywhere: <b>Events</b> (RSVP to gatherings and work
-          weekends), <b>Committees</b> (join a crew), <b>People</b> (find and
+          weekends), <b>Calendar</b> (birthdays, events and your house by
+          month), <b>Committees</b> (join a crew), <b>People</b> (find and
           contact anyone), <b>Ask for Help</b> (request a hand at the
           resort), <b>Local Places</b> (tee times, food, favorites nearby),
           and <b>Cabin Stay</b> (reserve a room for any week).

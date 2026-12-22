@@ -124,7 +124,7 @@ photo viewing · **iCloud Shared Photo Library** album for Fest photos ·
   Home); admins add, edit, reorder, hide and delete spots in-app at
   `/admin/local-places` (table `local_places`, migration 0225;
   [`lib/places.ts`](lib/places.ts) is only the offline fallback). Inshalla hands off to the in-app `/tee-times` screen.
-- **Calendar tab** — `/calendar` shows birthdays, MLR events and your own house on
+- **Calendar** — `/calendar` (a tile on Home) shows birthdays, MLR events and your own house on
   one month view, each switchable on/off
   ([`components/CalendarView.tsx`](components/CalendarView.tsx) +
   [`lib/calendar.ts`](lib/calendar.ts)).

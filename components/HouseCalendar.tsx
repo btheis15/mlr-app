@@ -93,7 +93,7 @@ export function HouseCalendar({
   const eventPerms = useEventHosting(events.events, (e) => isAdmin || (!!uid && e.createdBy === uid));
 
   // ⚠️ "Who's staying" is not just `house_stays` — an RSVP to a resort event
-  // counts too. Shared with the Calendar tab; see useImpliedStays.
+  // counts too. Shared with the Calendar screen; see useImpliedStays.
   const implied = useImpliedStays({ houseId, events, stays, today });
   // The number on the heading — people, not rows (a stay's extra guest_names are
   // extra people sleeping there, and nobody is double-counted).
@@ -433,7 +433,7 @@ function StayRow({
 }
 
 /** A single day's roster — who's up + what resort event falls that day. Shared
- *  with the Calendar tab, which also passes birthdays and can switch the house
+ *  with the Calendar screen, which also passes birthdays and can switch the house
  *  section off (its layer is hidden, or the viewer isn't in a house). */
 export function DaySheet({
   day,

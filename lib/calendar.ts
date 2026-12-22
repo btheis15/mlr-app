@@ -1,4 +1,4 @@
-// The unified Calendar tab's model: birthdays + MLR events + the viewer's house,
+// The unified Calendar screen's model: birthdays + MLR events + the viewer's house,
 // flattened into one list of dated items a month grid can lay out. Pure date math
 // lives here (no React); only `fetchBirthdays` touches Supabase. The month-grid
 // helpers are shared with the House calendar so the two grids can't drift.

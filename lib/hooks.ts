@@ -1139,7 +1139,7 @@ export function useHouseCalendar(houseId: string | null): {
 /**
  * Housemates expected at the house because of an event RSVP, not a typed stay
  * (lib/housePresence has the rules). Shared by the House calendar and the
- * Calendar tab so they can't disagree about who's staying. Pass the caller's own
+ * Calendar screen so they can't disagree about who's staying. Pass the caller's own
  * `useEvents()` result and stays — this only adds the two membership reads:
  * members with an account, plus the house's people who aren't on the app yet
  * (family_roster, 0123), whom a host can still add to an event.

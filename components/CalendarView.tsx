@@ -34,7 +34,7 @@ import { useIdentity } from "@/components/IdentityProvider";
 import { MemberSheet } from "@/components/MemberSheet";
 import { SkeletonList } from "@/components/Skeleton";
 
-// The Calendar tab: a labeled month grid plus a list of what's on that month,
+// The Calendar screen: a labeled month grid plus a list of what's on that month,
 // drawn from up to three calendars the member can switch on and off. It owns no
 // data of its own — events, stays and birthdays come from the same hooks the
 // Events page, House calendar and Home use, and every tap opens the existing

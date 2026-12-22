@@ -19,6 +19,7 @@ export type IconName =
   | "person"
   | "people"
   | "calendar"
+  | "month"
   | "cabin"
   | "hand"
   | "pin"
@@ -80,6 +81,16 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M3.5 9.6h17" />
       <path d="M8.2 2.8v4" />
       <path d="M15.8 2.8v4" />
+    </>
+  ),
+  // A month page with its days marked (the Calendar tile, next to Events' plain page).
+  month: (
+    <>
+      <rect x="3.5" y="4.8" width="17" height="16.2" rx="2.4" />
+      <path d="M3.5 9.6h17" />
+      <path d="M8.2 2.8v4" />
+      <path d="M15.8 2.8v4" />
+      <path d="M8 13.2h.01M12 13.2h.01M16 13.2h.01M8 17.2h.01M12 17.2h.01M16 17.2h.01" />
     </>
   ),
   // Stacked photos — a framed picture (mountain + sun) with a second frame
