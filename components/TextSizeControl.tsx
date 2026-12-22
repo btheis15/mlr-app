@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 
 // Base font size (px) applied to <html>. The whole app is rem/em-based, so this
-// one knob scales every bit of text and spacing proportionally. 17 is the design
+// one knob scales every bit of text and spacing proportionally. 16 is the design
 // default (see globals.css). Keep this list in sync with the boot script in
 // app/layout.tsx that applies the saved choice before first paint.
 export const TEXT_SCALE_KEY = "mlr-text-scale";
 const SIZES = [
-  { key: "normal", label: "Normal", sample: "text-base", px: 17 },
+  { key: "normal", label: "Normal", sample: "text-base", px: 16 },
   { key: "large", label: "Larger", sample: "text-lg", px: 19 },
   { key: "largest", label: "Largest", sample: "text-xl", px: 21 },
 ] as const;

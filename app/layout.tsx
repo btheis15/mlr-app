@@ -56,7 +56,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Pinch-to-zoom is OFF: it was catching accidental pinches and zooming the
   // layout without people realizing. The in-app **Text size** control
-  // (Profile → Text size, 17/19/21px) is the larger-text path instead — same
+  // (Profile → Text size, 16/19/21px) is the larger-text path instead — same
   // accessibility benefit, no stray zoom.
   maximumScale: 1,
   userScalable: false,
@@ -80,7 +80,7 @@ export default async function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var v=localStorage.getItem('mlr-text-scale');var m={normal:17,large:19,largest:21};if(v&&m[v]){document.documentElement.style.fontSize=m[v]+'px';}}catch(e){}",
+              "try{var v=localStorage.getItem('mlr-text-scale');var m={normal:16,large:19,largest:21};if(v&&m[v]){document.documentElement.style.fontSize=m[v]+'px';}}catch(e){}",
           }}
         />
       </head>
