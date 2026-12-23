@@ -49,11 +49,40 @@ export interface FestTheme {
   bgImageMode?: FestBgImageMode | null;
   bgImageOpacity?: number | null;
   font?: FestFont | null;
+  // The options below live in `fest_config.layout.style` (migration 0230), not in
+  // their own columns — see lib/festYears.ts mapYear / saveFestLook.
+  /** Headings. Null = the text colour for the title, the main colour for the rest. */
+  heading?: string | null;
+  /** A second background colour the page fades into (soft wash only). */
+  background2?: string | null;
+  corners?: FestCorners | null;
+  cards?: FestCardStyle | null;
+  cover?: FestCoverMode | null;
+  /** Which part of a cropped cover to keep, 0 (top) – 100 (bottom). */
+  coverFocus?: number | null;
 }
 
 export type FestBgStyle = "default" | "flat" | "image";
 export type FestBgImageMode = "cover" | "tile";
-export type FestFont = "cinzel" | "playfair" | "sans";
+export type FestCorners = "square" | "soft" | "round";
+export type FestCardStyle = "outline" | "shadow" | "flat";
+export type FestCoverMode = "full" | "banner" | "none";
+
+/** Every heading font. The first three are the ones iOS knows too; the others are
+ *  web-only and stored in layout.style (iOS falls back to its default). */
+export const FEST_FONTS = [
+  { key: "cinzel", label: "Cinzel", note: "Roman inscription serif, the 2026 look.", css: 'var(--font-cinzel), Georgia, "Iowan Old Style", "Times New Roman", serif' },
+  { key: "playfair", label: "Playfair", note: "High-contrast classic serif.", css: "var(--font-playfair), Georgia, serif" },
+  { key: "sans", label: "App default", note: "Matches the rest of the resort app.", css: "var(--font-sans, ui-sans-serif), system-ui, sans-serif" },
+  { key: "shrikhand", label: "Groovy", note: "Big, curvy and very 1970s.", css: "var(--font-shrikhand), Georgia, serif" },
+  { key: "righteous", label: "Disco", note: "Rounded retro letters.", css: "var(--font-righteous), system-ui, sans-serif" },
+  { key: "rye", label: "Old West", note: "A wanted-poster slab.", css: "var(--font-rye), Georgia, serif" },
+  { key: "limelight", label: "Roaring 20s", note: "Art-deco theatre lettering.", css: "var(--font-limelight), Georgia, serif" },
+  { key: "fredoka", label: "Playful", note: "Soft, rounded and friendly.", css: "var(--font-fredoka), system-ui, sans-serif" },
+] as const;
+export type FestFont = (typeof FEST_FONTS)[number]["key"];
+/** The fonts `fest_config.theme_font` accepts (0219 CHECK, and all iOS knows). */
+export const COLUMN_FONTS = ["cinzel", "playfair", "sans"] as const;
 
 /**
  * The built-in values, mirrored from `.ff-section` in app/globals.css.
@@ -154,12 +183,131 @@ export function festThemeStyle(t: FestTheme | null | undefined): CSSProperties {
     style["--ff-ambient-image"] = ambientWash(bg);
     style["--ff-ambient-bg"] = bg;
   }
+  const bg2 = fadeColor(t);
+  if (bg2) {
+    const from = bg ?? FEST_LOOK_DEFAULTS.background;
+    style["--ff-ambient-image"] = `linear-gradient(180deg, ${from} 0%, ${bg2} 100%)`;
+    style["--ff-ambient-bg"] = from;
+  }
 
-  if (t.font === "playfair") style["--font-display"] = "var(--font-playfair), Georgia, serif";
-  else if (t.font === "sans") style["--font-display"] = "var(--font-sans, ui-sans-serif), system-ui, sans-serif";
+  Object.assign(style, readableVars(t));
+  const heading = hexOrNull(t.heading);
+  if (heading) style["--ff-heading"] = readableOn(heading, surfaces(t), 3);
+  if (hexOrNull(t.ink)) Object.assign(style, inkVars(hexOrNull(t.ink)!));
+  const r = t.corners ? CORNERS[t.corners] : null;
+  if (r) {
+    style["--radius-lg"] = r[0];
+    style["--radius-xl"] = r[1];
+    style["--radius-2xl"] = r[2];
+  }
+
+  const font = FEST_FONTS.find((f) => f.key === t.font);
+  if (font && font.key !== "cinzel") style["--font-display"] = font.css;
   // "cinzel" (and null) leave the stylesheet's own --font-display alone.
 
   return style as CSSProperties;
+}
+
+const CORNERS: Record<FestCorners, [string, string, string] | null> = {
+  square: ["0.125rem", "0.1875rem", "0.25rem"],
+  soft: null, // the stylesheet's own radii
+  round: ["0.875rem", "1.25rem", "1.75rem"],
+};
+
+/** The second background colour, only where it applies (the soft wash). */
+function fadeColor(t: FestTheme): string | null {
+  return (t.bgStyle ?? "default") === "default" ? hexOrNull(t.background2) : null;
+}
+
+/** Every surface coloured text can land on in this look. */
+function surfaces(t: FestTheme): string[] {
+  const v = [hexOrNull(t.card) ?? FEST_LOOK_DEFAULTS.card, hexOrNull(t.background) ?? FEST_LOOK_DEFAULTS.background];
+  const f = fadeColor(t);
+  return f ? [...v, f] : v;
+}
+
+function mix(a: string, b: string, amount: number): string {
+  const [x, y] = [parseInt(a.slice(1), 16), parseInt(b.slice(1), 16)];
+  const ch = (s: number) => Math.round(((x >> s) & 255) * (1 - amount) + ((y >> s) & 255) * amount);
+  return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * The same colour, darkened (or lightened, on dark surfaces) only as far as it
+ * takes to be readable as TEXT on every given surface. A bright yellow makes a
+ * great button and unreadable words, so buttons keep the picked colour and words
+ * use this.
+ */
+export function readableOn(hex: string, on: string[], floor = 4.5): string {
+  const worst = (c: string) => Math.min(...on.map((s) => contrastRatio(c, s)));
+  if (worst(hex) >= floor) return hex;
+  let best = hex;
+  for (const end of ["#000000", "#ffffff"]) {
+    for (let i = 1; i <= 20; i++) {
+      const c = mix(hex, end, i / 20);
+      if (worst(c) >= floor) return c;
+      if (worst(c) > worst(best)) best = c;
+    }
+  }
+  return best;
+}
+
+/** Text on top of a filled button: white where white reads, else near-black. */
+function textOn(hex: string): string {
+  return contrastRatio("#ffffff", hex) >= 3 ? "#ffffff" : "#1d1408";
+}
+
+/** Readable stand-ins for coloured TEXT. Emitted only when they differ from the
+ *  picked colour, so the built-in look (and its P3 upgrade) is left alone. */
+function readableVars(t: FestTheme): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of ["primary", "accent"] as const) {
+    const c = hexOrNull(t[k]) ?? FEST_LOOK_DEFAULTS[k];
+    const txt = readableOn(c, surfaces(t));
+    if (txt !== c) out[`--ff-${k}-text`] = txt;
+    if (textOn(c) !== "#ffffff") out[`--ff-on-${k}`] = textOn(c);
+  }
+  return out;
+}
+
+/** Secondary text follows the ink, instead of the resort's grey-green. */
+function inkVars(ink: string): Record<string, string> {
+  return {
+    "--color-muted": `color-mix(in srgb, ${ink} 82%, transparent)`,
+    "--color-faint": `color-mix(in srgb, ${ink} 72%, transparent)`,
+  };
+}
+
+/**
+ * One section painted its own colour (Planner → Page). Only the card colour is
+ * picked; text, outline and inner boxes are worked out from it so any choice
+ * stays readable, dark ones included.
+ */
+export function sectionColorStyle(look: FestTheme | null | undefined, color: string | null | undefined): CSSProperties {
+  const card = hexOrNull(color);
+  if (!card) return {};
+  const base = hexOrNull(look?.ink) ?? FEST_LOOK_DEFAULTS.ink;
+  const ink = readableOn(base, [card], 7);
+  const inner = mix(card, contrastRatio("#ffffff", card) > contrastRatio("#000000", card) ? "#ffffff" : "#000000", 0.07);
+  const scoped: FestTheme = { primary: look?.primary, accent: look?.accent, card, background: inner };
+  const vars: Record<string, string> = {
+    "--color-card": card,
+    "--color-background": inner,
+    "--color-border": mix(card, ink, 0.28),
+    "--color-foreground": ink,
+    // Always set: an outer scope's stand-ins were worked out for ITS card colour.
+    "--ff-primary-text": hexOrNull(look?.primary) ?? FEST_LOOK_DEFAULTS.primary,
+    "--ff-accent-text": hexOrNull(look?.accent) ?? FEST_LOOK_DEFAULTS.accent,
+    color: ink,
+    ...inkVars(ink),
+    ...readableVars(scoped),
+  };
+  return vars as CSSProperties;
+}
+
+/** Class names for the parts of a look that need a rule rather than a variable. */
+export function festThemeClass(t: FestTheme | null | undefined): string {
+  return t?.cards === "shadow" ? "ff-cards-shadow" : t?.cards === "flat" ? "ff-cards-flat" : "";
 }
 
 /** 0–100 → 0–1, defaulting to a legible 35% when unset. */
@@ -258,6 +406,36 @@ export const FEST_PRESETS: FestPreset[] = [
       font: "cinzel",
     },
   },
+  {
+    key: "seventies",
+    name: "Groovy 70s",
+    blurb: "Burnt orange, avocado and harvest gold.",
+    theme: { primary: "#c2500f", accent: "#5c6b1e", background: "#fbe7b8", background2: "#f7c98b", card: "#fffaf0", border: "#dfb06f", ink: "#3b1f0f", heading: "#8a2f0b", bgStyle: "default", font: "shrikhand", corners: "round" },
+  },
+  {
+    key: "disco",
+    name: "Disco Night",
+    blurb: "Hot pink and purple with a lavender glow.",
+    theme: { primary: "#c2187a", accent: "#5b2bb5", background: "#fbeaf6", background2: "#e6dcfb", card: "#ffffff", border: "#e4c6e4", ink: "#2c1438", bgStyle: "default", font: "righteous", corners: "round", cards: "shadow" },
+  },
+  {
+    key: "oldwest",
+    name: "Old West",
+    blurb: "Saddle brown and barn red on weathered paper.",
+    theme: { primary: "#7a3b12", accent: "#8c1d18", background: "#f1e2c6", card: "#fbf4e4", border: "#c9a878", ink: "#35200f", bgStyle: "default", font: "rye", corners: "square" },
+  },
+  {
+    key: "twenties",
+    name: "Roaring 20s",
+    blurb: "Black and gold, art-deco glamour.",
+    theme: { primary: "#1f1f1f", accent: "#8a6410", background: "#f6efdc", card: "#fffdf6", border: "#d3b566", ink: "#1f1b12", heading: "#7a5608", bgStyle: "flat", font: "limelight", corners: "square" },
+  },
+  {
+    key: "stars",
+    name: "Stars & Stripes",
+    blurb: "Fourth of July red, white and blue.",
+    theme: { primary: "#b3202c", accent: "#1d3f8f", background: "#eef3fb", card: "#ffffff", border: "#c8d5ec", ink: "#16233f", heading: "#1d3f8f", bgStyle: "default", font: "fredoka", cards: "shadow" },
+  },
 ];
 
 // ── Readability check ─────────────────────────────────────────────────────────
@@ -279,28 +457,27 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 /**
- * Plain-English warnings for a palette — shown live in the Planner, never
- * enforced. The family picks the look; this only makes sure nobody ships a year
- * whose text they can't read, which is the one failure mode a colour picker
- * invites and a preview alone doesn't catch (the editor's own screen, at full
- * brightness, is the best case).
- *
- * 4.5:1 is the WCAG AA floor for body text; 3:1 is the large-text/UI floor,
- * which is the right bar for a button fill or a heading.
+ * Plain-English notes about a palette — shown live in the Planner, never
+ * enforced. Only body text on its surface can still end up unreadable: coloured
+ * words and button text are corrected automatically (readableOn / textOn).
  */
 export function contrastWarnings(t: FestTheme): string[] {
-  const v = (k: keyof typeof FEST_LOOK_DEFAULTS) => hexOrNull(t[k]) ?? FEST_LOOK_DEFAULTS[k];
+  const ink = hexOrNull(t.ink) ?? FEST_LOOK_DEFAULTS.ink;
+  const [card, ...pages] = surfaces(t);
   const out: string[] = [];
-  const pairs: [string, string, number, string][] = [
-    [v("ink"), v("card"), 4.5, "Body text on cards is hard to read — darken the text colour or lighten the card."],
-    [v("ink"), v("background"), 4.5, "Text on the background is hard to read — try a lighter background."],
-    [v("primary"), v("card"), 3, "Headings and buttons barely show against cards — deepen the main colour."],
-    [v("accent"), v("card"), 3, "The accent colour barely shows against cards — deepen it."],
-    ["#ffffff", v("primary"), 3, "White button text won't read on the main colour — pick a darker main colour."],
-  ];
-  for (const [a, b, floor, message] of pairs) {
-    if (contrastRatio(a, b) < floor) out.push(message);
-  }
+  if (contrastRatio(ink, card) < 4.5) out.push("Body text on cards is hard to read. Darken the text colour or lighten the card.");
+  if (pages.some((p) => contrastRatio(ink, p) < 4.5)) out.push("Text on the background is hard to read. Try a lighter background.");
+  return out;
+}
+
+/** What the automatic correction is doing, so a picked yellow turning brown in a
+ *  heading isn't a mystery. */
+export function autoContrastNotes(t: FestTheme): string[] {
+  const v = readableVars(t);
+  const out: string[] = [];
+  if (v["--ff-primary-text"]) out.push("Your main colour is too light for words, so links and small headings use a deeper shade of it. Buttons keep the exact colour.");
+  if (v["--ff-accent-text"]) out.push("Your accent is too light for words, so text uses a deeper shade of it.");
+  if (v["--ff-on-primary"]) out.push("Buttons use dark text, because white wouldn't show on your main colour.");
   return out;
 }
 
@@ -327,7 +504,11 @@ export function hasChosenLook(t: FestTheme | null | undefined): boolean {
       hexOrNull(t.ink) ||
       t.bgStyle ||
       cssUrlOrNull(t.bgImageUrl) ||
-      t.font,
+      t.font ||
+      hexOrNull(t.heading) ||
+      hexOrNull(t.background2) ||
+      (t.corners && t.corners !== "soft") ||
+      (t.cards && t.cards !== "outline"),
   );
 }
 
@@ -344,6 +525,10 @@ export function hasCustomLook(t: FestTheme | null | undefined): boolean {
       hexOrNull(t.ink) ||
       (t.bgStyle && t.bgStyle !== "default") ||
       cssUrlOrNull(t.bgImageUrl) ||
-      (t.font && t.font !== "cinzel"),
+      (t.font && t.font !== "cinzel") ||
+      hexOrNull(t.heading) ||
+      hexOrNull(t.background2) ||
+      (t.corners && t.corners !== "soft") ||
+      (t.cards && t.cards !== "outline"),
   );
 }

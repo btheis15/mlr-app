@@ -11,7 +11,7 @@ import { RowLink } from "@/components/RowLink";
  * once the week is live / over. Solid `bg-primary`, so it's forest green on the
  * resort home and heraldic wine inside the Family Fest section automatically.
  */
-export function FestDuesCallout() {
+export function FestDuesCallout({ title, note, tone = "primary" }: { title?: string; note?: string; tone?: "primary" | "card" } = {}) {
   const season = useCurrentFestSeason();
   const { dues } = useFestContent();
   if (!season?.isPlanning) return null;
@@ -19,10 +19,10 @@ export function FestDuesCallout() {
   return (
     <RowLink
       href="/family-fest/pay"
-      tone="primary"
+      tone={tone}
       emoji="💸"
-      title="Pay your Family Fest dues"
-      subtitle={duesSummary(dues)}
+      title={title ?? "Pay your Family Fest dues"}
+      subtitle={note ?? duesSummary(dues)}
     />
   );
 }

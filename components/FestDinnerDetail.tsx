@@ -87,7 +87,7 @@ export function FestDinnerDetail({ id, fallback }: { id: string; fallback: Dinne
 
       <header className="flex items-start justify-between gap-2">
         <div className="space-y-1">
-          <p className="text-xs text-foreground/50">{formatDateLong(dinner.day)}</p>
+          <p className="text-xs text-muted">{formatDateLong(dinner.day)}</p>
           <h1 className="text-2xl font-bold tracking-tight">
             <span className="mr-1">{dinner.emoji}</span>
             {dinner.title}
@@ -142,7 +142,7 @@ export function FestDinnerDetail({ id, fallback }: { id: string; fallback: Dinne
       )}
 
       <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
-        <p className="text-[11px] uppercase tracking-wide text-foreground/40">
+        <p className="text-[11px] uppercase tracking-wide text-muted">
           Head chef of the day
         </p>
         <p className="mt-0.5 text-sm font-semibold"><PrivateName name={dinner.chef.name} /></p>
@@ -185,7 +185,7 @@ function DetailTile({
   return (
     <div className="rounded-2xl bg-card p-4 ring-1 ring-border">
       <div className="text-xl">{emoji}</div>
-      <p className="mt-1 text-[11px] uppercase tracking-wide text-foreground/40">{label}</p>
+      <p className="mt-1 text-[11px] uppercase tracking-wide text-muted">{label}</p>
       <p className="text-sm font-bold text-primary">{value}</p>
       <p className="text-xs text-foreground/60">{sub}</p>
     </div>

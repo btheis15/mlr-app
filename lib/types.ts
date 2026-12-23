@@ -9,6 +9,7 @@
 // re-declaring the shape here would be two definitions of one thing. Nothing in
 // festTheme.ts imports this module, so there's no cycle.
 import type { FestTheme } from "@/lib/festTheme";
+import type { FestLayout } from "@/lib/festLayout";
 
 /** Lightweight summary of one Family Fest schedule highlight, mirrored from the
  *  standalone family-fest app for the embedded hub. */
@@ -682,6 +683,11 @@ export interface FestConfigContent {
   /** This year's palette / background / font (migration 0219). All-empty means
    *  the built-in `.ff-section` parchment look. */
   look: FestTheme;
+  /** This year's page layout: section order, names, colours, custom cards and tab
+   *  names (migration 0230). {} = the standard page. */
+  layout: FestLayout;
+  /** Up to 5 theme emoji (0228, shared with iOS). */
+  icons: string[];
 }
 
 /* ── Cabin stays (lodging requests) ──────────────────────────────────────────

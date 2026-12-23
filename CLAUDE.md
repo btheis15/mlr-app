@@ -1738,6 +1738,33 @@ last one's face:
   reads as the **fallback** behind every year — it's still what iOS reads and what
   a year with no cover of its own falls back to.
 
+### Page layout, custom cards & extra look options (migration [`0230`](supabase/migrations/0230_fest_page_layout.sql))
+
+`fest_config.layout` (jsonb, per year, null = the standard page) lets fest editors
+arrange the section in **Planner → Page** ([`FestPageEditor`](components/FestPageEditor.tsx)):
+reorder / hide / rename / colour each hub section, add their own cards, rename or hide
+the tabs, and rewrite each page's intro. Shape + validation: [`lib/festLayout.ts`](lib/festLayout.ts)
+(the hub renders `orderedSections(layout)`; a NEW hub section must be added to
+`FEST_SECTIONS` there, plus a `case` in `app/family-fest/page.tsx`).
+
+- **Look** options beyond 0219's columns (heading colour, fade-to colour, corners, card
+  style, cover mode/focus, five more fonts) live in `layout.style`. ⚠️ New fonts must NOT
+  go in `theme_font`: iOS only knows cinzel/playfair/sans and writes null over others.
+  Effective font = `theme_font ?? layout.style.font`. Fonts are self-hosted in
+  `app/family-fest/fonts/` (all OFL).
+- `saveFestLook` patches only `layout.style`; `saveFestLayout` never touches `style`, so
+  the two editors can't overwrite each other.
+- **Colours always stay readable.** Fills use the picked colour; TEXT uses
+  `--ff-primary-text` / `--ff-accent-text`, and text ON a fill flips via `--ff-on-*`
+  (lib/festTheme.ts + the `.ff-section` rules in globals.css). Keep using
+  `text-primary` / `bg-primary text-white` as normal; it's handled there.
+- Hiding "Countdown" hides only the countdown: fest-week, wrap and concluded states
+  still show (`keepWhenLive`).
+- The hub is public, so custom cards are readable signed out (the editor says so).
+- Archived years use `<FestThemeScope reset>` so 2026 doesn't inherit the current
+  year's colours; `Sheet` / `ModalPortal` take the look from `useFestPortalLook()`.
+- Pre-0230 the reads fall back and only layout saves fail, with a message. 📱 iOS ignores `layout`.
+
 - 📱 **iOS is not updated** — the native app mirrors `festSeason.ts` and reads
   `fest_config` with its own hardcoded year, so it will keep treating the newest
   fest as the only one and has no Past Years. Shared schema, no backend change

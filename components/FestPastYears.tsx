@@ -32,6 +32,7 @@ import { pastFestYears, type FestYear } from "@/lib/festYears";
 export function FestPastYears({ year }: { year: number | null }) {
   const { years, loading } = useFestYears();
   const { today } = useDemoDate();
+  const page = years[0]?.layout.pages?.past;
   // `today` is null until mounted (SSR-safe), and pastFestYears is date-based —
   // so hold the list until we have a real day rather than computing it against
   // a server-side "now" the client might disagree with.
@@ -45,9 +46,9 @@ export function FestPastYears({ year }: { year: number | null }) {
     <div className="space-y-4 pt-1">
       <BackLink href="/family-fest" label="Family Fest" />
       <header className="space-y-1">
-        <h1 className="text-xl font-bold tracking-tight">Past Years</h1>
-        <p className="text-sm text-muted">
-          Every Family Fest we&rsquo;ve had, kept whole — the week, the dinners, and who ran what.
+        <h1 className="text-xl font-bold tracking-tight">{page?.title ?? "Past Years"}</h1>
+        <p className="whitespace-pre-line text-sm text-muted">
+          {page?.note ?? "Every Family Fest we’ve had, kept whole — the week, the dinners, and who ran what."}
         </p>
       </header>
 
@@ -66,10 +67,10 @@ export function FestPastYears({ year }: { year: number | null }) {
                 className="press flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border transition-shadow hover:shadow-sm"
               >
                 <span aria-hidden className="text-2xl">
-                  🎪
+                  {y.icons[0] ?? "🎪"}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{y.name}</p>
+                  <p className="text-sm font-semibold">{y.name}</p>
                   <p className="text-xs text-muted">
                     {formatDateLong(y.startDate)} – {formatDateLong(y.endDate)}
                   </p>
@@ -77,7 +78,7 @@ export function FestPastYears({ year }: { year: number | null }) {
                       "Ye Olde Family Feste" is what people remember 2026 by.
                       Falls back to the tagline for a year that had no theme. */}
                   {(y.theme || y.tagline) && (
-                    <p className="mt-0.5 truncate text-xs text-faint">{y.theme || y.tagline}</p>
+                    <p className="mt-0.5 text-xs text-faint">{y.theme || y.tagline}</p>
                   )}
                 </div>
                 <span aria-hidden className="shrink-0 text-foreground/40">
@@ -137,11 +138,11 @@ function PastYearDetail({
         // new colours and a new cover and you still see the fest as it was.
         // Inline custom properties on a descendant beat the layout's, so this
         // needs no route-level special casing.
-        <FestThemeScope look={meta.look} className="space-y-4">
+        <FestThemeScope look={meta.look} reset className="-mx-4 space-y-4 px-4 py-4">
           <header className="space-y-2 text-center">
             {/* This year's own cover, not the app-wide one — the reason
                 cover_url moved onto fest_config in 0219. */}
-            <FestCover alt={`${meta.name} cover`} coverUrl={meta.coverUrl} />
+            <FestCover alt={`${meta.name} cover`} coverUrl={meta.coverUrl} mode={meta.look.cover} focus={meta.look.coverFocus} />
             <p className="font-display text-[11px] font-semibold uppercase tracking-[0.15em] text-primary">
               ⚜ In the archives ⚜
             </p>
@@ -154,7 +155,7 @@ function PastYearDetail({
             <p className="text-sm text-muted">
               {formatDateLong(meta.startDate)} – {formatDateLong(meta.endDate)}
             </p>
-            {meta.tagline && <p className="text-xs text-faint">{meta.tagline}</p>}
+            {meta.tagline && meta.tagline !== meta.theme && <p className="text-xs text-faint">{meta.tagline}</p>}
           </header>
 
           <div className="rounded-2xl bg-primary/10 p-4 text-center">

@@ -9,7 +9,7 @@ import { RowLink } from "@/components/RowLink";
  * committees aren't relevant during the fest; they live on the regular
  * Committees tab (off the Home page). Hidden outside the week.
  */
-export function FestCommitteesLink() {
+export function FestCommitteesLink({ title, note }: { title?: string; note?: string } = {}) {
   const season = useCurrentFestSeason();
   if (!season?.isLive) return null;
 
@@ -17,8 +17,8 @@ export function FestCommitteesLink() {
     <RowLink
       href="/committees/family-fest"
       emoji="🎉"
-      title="Contact the Family Fest committee"
-      subtitle="See who’s running things — tap for names & contacts."
+      title={title ?? "Contact the Family Fest committee"}
+      subtitle={note ?? "See who’s running things — tap for names & contacts."}
     />
   );
 }

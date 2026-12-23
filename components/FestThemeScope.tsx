@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
-import { festThemeStyle, type FestTheme } from "@/lib/festTheme";
+import { createContext, useContext, useEffect, useMemo, type CSSProperties } from "react";
+import { festThemeClass, festThemeStyle, type FestTheme } from "@/lib/festTheme";
+import { FEST_FONT_CLASS } from "@/app/family-fest/fonts";
+
+/** The look in force, for things that portal out to <body> (Sheet, ModalPortal).
+ *  React context follows the component tree, not the DOM, so a sheet opened from
+ *  an archived year wears THAT year's look. Null outside the fest section. */
+const FestLookContext = createContext<{ className: string; style: CSSProperties } | null>(null);
+export const useFestPortalLook = () => useContext(FestLookContext);
 
 /**
  * Paints one fest YEAR's look onto everything inside it (migration 0219).
@@ -25,12 +32,17 @@ import { festThemeStyle, type FestTheme } from "@/lib/festTheme";
 export function FestThemeScope({
   look,
   canvas = false,
+  reset = false,
   className,
   children,
 }: {
   look: FestTheme | null | undefined;
   /** Also drive `<html>`'s ambient background. Current year only. */
   canvas?: boolean;
+  /** Start from the built-in look instead of inheriting the surrounding year's.
+   *  The archive needs it: an unset look emits nothing, so 2026 would otherwise
+   *  wear 2027's colours. */
+  reset?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -56,10 +68,19 @@ export function FestThemeScope({
     };
   }, [canvasVars, canvas]);
 
+  const cards = festThemeClass(look);
+  const styleKey = JSON.stringify(style);
+  const portal = useMemo(
+    () => ({ className: `${FEST_FONT_CLASS} ${cards}`, style: JSON.parse(styleKey) as CSSProperties }),
+    [cards, styleKey],
+  );
+
   return (
-    <div className={className} style={style}>
-      {children}
-    </div>
+    <FestLookContext.Provider value={portal}>
+      <div className={`${reset ? "ff-reset ff-section" : ""} ${cards} ${className ?? ""}`} style={style}>
+        {children}
+      </div>
+    </FestLookContext.Provider>
   );
 }
 

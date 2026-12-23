@@ -73,11 +73,11 @@ function Unit({
   pending: boolean;
 }) {
   return (
-    <div className="rounded-xl bg-background py-2 text-center ring-1 ring-border">
-      <div className="text-xl font-bold tabular-nums text-accent">
+    <div className="rounded-xl bg-card py-2.5 text-center ring-1 ring-border">
+      <div className="text-2xl font-bold tabular-nums text-accent">
         {pending ? "——" : value.toString().padStart(2, "0")}
       </div>
-      <div className="text-[10px] uppercase tracking-wide text-foreground/50">
+      <div className="text-[11px] uppercase tracking-wide text-muted">
         {label}
       </div>
     </div>

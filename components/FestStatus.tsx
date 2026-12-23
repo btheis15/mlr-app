@@ -12,6 +12,7 @@ import { useDemoDate } from "@/lib/DemoDateProvider";
 import { formatTime, formatEventTime } from "@/lib/format";
 import { eventsForDay, dinnerForDay, dayTimeline } from "@/lib/schedule";
 import { festAlbumHref } from "@/lib/data";
+import { dinnerLabel, isSet, timeOrTbd } from "@/lib/dinners";
 import { eventDays } from "@/lib/events";
 import { firstName } from "@/lib/privacy";
 import { DinnerDetailsEditSheet } from "@/components/DinnerDetailsEditSheet";
@@ -59,6 +60,7 @@ export function FestStatus({
   endDate,
   events,
   dinners,
+  note,
   onContentSaved,
 }: {
   /** This fest's own name/tagline — carried over as the starting point when an
@@ -69,6 +71,8 @@ export function FestStatus({
   endDate: string;
   events: ScheduleEvent[];
   dinners: Dinner[];
+  /** The organizers' own line under the countdown (Planner → Page). */
+  note?: string;
   /** Called after an edit saves from the "Happening today" cards below, so
    *  the caller's own useFestContent() instance re-fetches — mirrors
    *  FestWeek's identical prop (see migration 0099). */
@@ -235,7 +239,7 @@ export function FestStatus({
           className="press flex items-center justify-between gap-2 rounded-2xl bg-card px-4 py-3 text-sm font-semibold text-primary ring-1 ring-border"
         >
           <span>🗓️ Look back at Past Years</span>
-          <span aria-hidden className="text-foreground/40">
+          <span aria-hidden className="text-muted">
             ›
           </span>
         </Link>
@@ -244,7 +248,7 @@ export function FestStatus({
           className="press flex items-center justify-between gap-2 rounded-2xl bg-card px-4 py-3 text-sm font-semibold text-primary ring-1 ring-border"
         >
           <span>📸 Photos &amp; videos from the week</span>
-          <span aria-hidden className="text-foreground/40">
+          <span aria-hidden className="text-muted">
             ›
           </span>
         </Link>
@@ -263,6 +267,7 @@ export function FestStatus({
   return (
     <div className="space-y-3">
       <Countdown target={startDate} />
+      {note && <p className="whitespace-pre-line px-1 text-center text-sm text-muted">{note}</p>}
       {season?.isPlanning && !isFestMember && (
         <Link
           href="/committees/family-fest"
@@ -311,11 +316,11 @@ function TodayEvent({
               {e.end ? `–${formatTime(e.end)}` : ""}
             </span>
           </div>
-          <p className="text-xs text-foreground/50">📍 <Protected label="Sign in for location">{e.location}</Protected></p>
+          <p className="text-xs text-muted">📍 <Protected label="Sign in for location">{e.location}</Protected></p>
           <p className="mt-1 text-xs text-foreground/70">{e.description}</p>
           {e.bring && (
             <p className="mt-1 text-xs text-foreground/60">
-              🎒 <span className="text-foreground/40">Bring:</span> {e.bring}
+              🎒 <span className="text-muted">Bring:</span> {e.bring}
             </p>
           )}
           {(e.links ?? []).length > 0 && (
@@ -415,13 +420,14 @@ function TodayDinner({
         <span className="text-2xl">{d.emoji}</span>
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold">Dinner · {d.title}</h3>
-            <span className="shrink-0 text-xs font-medium text-accent">{formatTime(d.time)}</span>
+            <h3 className="text-sm font-semibold">{dinnerLabel(d.title)}</h3>
+            <span className="shrink-0 text-xs font-medium text-accent">{timeOrTbd(d.time)}</span>
           </div>
-          <p className="text-xs text-foreground/50">
-            📍 <Protected label="Sign in for location">{d.location}</Protected> · prep starts {formatTime(d.prepTime)}
+          <p className="text-xs text-muted">
+            📍 <Protected label="Sign in for location">{d.location}</Protected>
+            {isSet(d.prepTime) && ` · prep starts ${formatTime(d.prepTime)}`}
           </p>
-          <p className="mt-1 text-xs text-foreground/70">{d.menu}</p>
+          <p className="mt-1 text-xs text-foreground/70">{isSet(d.menu) ? d.menu : "Menu coming soon"}</p>
         </div>
       </div>
       <Contact label="Head chef" name={d.chef.name} phone={d.chef.phone} />
@@ -459,12 +465,12 @@ function Contact({ label, name, phone }: { label: string; name: string; phone?: 
   return (
     <div className="mt-2 flex items-center gap-2 border-t border-border pt-2">
       <p className="min-w-0 flex-1 truncate text-xs text-foreground/60">
-        <span className="text-foreground/40">{label}:</span> {guest ? firstName(name) : name}
+        <span className="text-muted">{label}:</span> {guest ? firstName(name) : name}
       </p>
       {!phone ? null : guest ? (
         <button
           onClick={promptSignIn}
-          className="press rounded-full bg-background px-2.5 py-1.5 text-xs text-foreground/45 ring-1 ring-border"
+          className="press rounded-full bg-background px-2.5 py-1.5 text-xs text-muted ring-1 ring-border"
         >
           🔒 Sign in
         </button>
