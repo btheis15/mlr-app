@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { isFamilyFestPath } from "@/lib/festPath";
+import { useFestPortalLook } from "@/components/FestThemeScope";
 
 // Shared bottom-sheet scaffolding: the dimmed scrim, the slide-up panel (desktop
 // pop variant), the grab handle, the round close button, and the safe-area-aware
@@ -71,6 +72,7 @@ export function Sheet({
   // AppHeader uses for its own Home-only styling). Called unconditionally,
   // before the `mounted` early return, to keep hook order stable.
   const ffSection = isFamilyFestPath(usePathname());
+  const look = useFestPortalLook();
   if (!mounted) return null;
 
   return createPortal(
@@ -80,7 +82,8 @@ export function Sheet({
       // of the ~440ms useSheetDismiss waits before actually unmounting), so
       // without this the invisible-but-still-mounted overlay silently eats any
       // click aimed at the page underneath for that whole gap.
-      className={`fixed inset-0 z-[60] flex items-end justify-center sm:items-center ${ffSection ? "ff-section" : ""} ${closing ? "pointer-events-none" : ""}`}
+      className={`fixed inset-0 z-[60] flex items-end justify-center sm:items-center ${ffSection ? `ff-section ff-overlay ${look?.className ?? ""}` : ""} ${closing ? "pointer-events-none" : ""}`}
+      style={ffSection ? look?.style : undefined}
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}

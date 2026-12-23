@@ -12,6 +12,8 @@ export default function PayPage() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("Family Fest");
 
+  const page = config.layout.pages?.pay;
+
   return (
     <div className="space-y-3 pt-1">
       <BackLink href="/family-fest" label="Family Fest" />
@@ -20,6 +22,13 @@ export default function PayPage() {
         title="Pay"
         note="Payment details (who to pay and how) are kept private. Add your name & email to see them."
       >
+        <header className="space-y-1">
+          <h1 className="text-xl font-bold tracking-tight">{page?.title ?? "Pay"}</h1>
+          <p className="whitespace-pre-line text-sm text-muted">
+            {page?.note ?? "Square up with the folks running the fest."}
+          </p>
+        </header>
+
         {/* Dues tiers — admin-editable amounts (TBD until set in the Planner). */}
         <FestDuesCalculator
           dues={dues}
@@ -31,6 +40,7 @@ export default function PayPage() {
         />
 
         <PayView
+          title=""
           payees={payees}
           amount={amount}
           note={note}

@@ -27,23 +27,25 @@ export function PayView({
   note: string;
   onAmountChange: (value: string) => void;
   onNoteChange: (value: string) => void;
-  /** Override for a non-Family-Fest payee screen (e.g. a house's own dues). */
+  /** "" = the page already has its own heading. Override for a non-Family-Fest payee screen (e.g. a house's own dues). */
   title?: string;
   subtitle?: string;
 }) {
   return (
-    <div className="space-y-6 pt-2">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="text-sm text-muted">{subtitle}</p>
-      </header>
+    <div className="space-y-4 pt-2">
+      {title && (
+        <header className="space-y-1">
+          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+          <p className="text-sm text-muted">{subtitle}</p>
+        </header>
+      )}
 
       <section className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
         <div className="flex gap-3">
-          <label className="flex flex-1 flex-col gap-1 text-xs text-muted">
-            Amount (optional)
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs text-muted">
+            Amount
             <div className="flex items-center rounded-xl bg-background px-3 ring-1 ring-border focus-within:ring-2 focus-within:ring-primary">
-              <span className="text-sm text-foreground/50">$</span>
+              <span className="text-sm text-muted">$</span>
               <input
                 inputMode="decimal"
                 value={amount}
@@ -53,7 +55,7 @@ export function PayView({
               />
             </div>
           </label>
-          <label className="flex flex-[2] flex-col gap-1 text-xs text-muted">
+          <label className="flex min-w-0 flex-[2] flex-col gap-1 text-xs text-muted">
             Note
             <input
               value={note}
@@ -63,7 +65,7 @@ export function PayView({
           </label>
         </div>
         <p className="text-xs text-faint">
-          The amount &amp; note pre-fill Venmo when you tap Pay.
+          Optional. The amount &amp; note pre-fill Venmo when you tap Pay.
         </p>
       </section>
 
@@ -166,7 +168,7 @@ function PayeeCard({
           onClick={() => copy("zelle", payee.zelle)}
           className="press flex w-full items-center justify-between gap-2 rounded-xl bg-background px-3 py-2.5 text-sm ring-1 ring-border"
         >
-          <span className="text-foreground/70">
+          <span className="min-w-0 break-words text-left text-foreground/70">
             Zelle: <span className="font-medium text-foreground">{payee.zelle}</span>
           </span>
           <span className="text-xs text-primary">{copied && copiedField === "zelle" ? "Copied!" : "Copy"}</span>
@@ -178,7 +180,7 @@ function PayeeCard({
           onClick={() => copy("applecash", payee.applecash)}
           className="press flex w-full items-center justify-between gap-2 rounded-xl bg-background px-3 py-2.5 text-sm ring-1 ring-border"
         >
-          <span className="text-foreground/70">
+          <span className="min-w-0 break-words text-left text-foreground/70">
             Apple Cash: <span className="font-medium text-foreground">{payee.applecash}</span>
           </span>
           <span className="text-xs text-primary">{copied && copiedField === "applecash" ? "Copied!" : "Copy"}</span>
@@ -190,7 +192,7 @@ function PayeeCard({
           onClick={() => copy("paypal", payee.paypal)}
           className="press flex w-full items-center justify-between gap-2 rounded-xl bg-background px-3 py-2.5 text-sm ring-1 ring-border"
         >
-          <span className="text-foreground/70">
+          <span className="min-w-0 break-words text-left text-foreground/70">
             PayPal: <span className="font-medium text-foreground">{payee.paypal}</span>
           </span>
           <span className="text-xs text-primary">{copied && copiedField === "paypal" ? "Copied!" : "Copy"}</span>

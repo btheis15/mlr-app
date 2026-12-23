@@ -204,6 +204,9 @@ photo viewing · **iCloud Shared Photo Library** album for Fest photos ·
   [`lib/privateActivities.ts`](lib/privateActivities.ts), UI
   [`PrivateActivityComposer`](components/PrivateActivityComposer.tsx)/[`PrivateActivitySheet`](components/PrivateActivitySheet.tsx).
   See CLAUDE.md → **Private activities**.
+- **Customizable Family Fest pages** — fest editors reorder, hide, rename and colour each
+  section, add their own cards, rename tabs, and pick fonts/corners/card styles per year
+  (Planner → Look and Page, migration `0230`). See CLAUDE.md → **Page layout, custom cards**.
 - **Admin dashboard** — `/admin` is the front door for every admin tool: Members,
   Alerts & Notifications, Notification Test, Content review, Committees & join
   requests, Houses, Cabin requests, Help contact, Local Places, Sign-ins, and View as — each

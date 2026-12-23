@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSaveStatus } from "@/lib/hooks";
-import { saveFestCover, saveFestLook } from "@/lib/festContent";
+import { saveFestCover, saveFestIcons, saveFestLook } from "@/lib/festContent";
 import { uploadSiteImage } from "@/lib/appImages";
 import { mediaSrc } from "@/lib/mediaToken";
 import {
@@ -11,10 +11,12 @@ import {
   contrastWarnings,
   festThemeStyle,
   hasCustomLook,
+  FEST_FONTS,
+  autoContrastNotes,
+  festThemeClass,
   hexOrNull,
   type FestBgImageMode,
   type FestBgStyle,
-  type FestFont,
   type FestTheme,
 } from "@/lib/festTheme";
 import type { FestConfigContent } from "@/lib/types";
@@ -58,6 +60,7 @@ export function FestLookEditor({
   return (
     <div className="space-y-4">
       <CoverEditor config={config} onChanged={onChanged} />
+      <IconsEditor config={config} onChanged={onChanged} />
       <ThemeEditor config={config} onChanged={onChanged} />
     </div>
   );
@@ -107,7 +110,7 @@ function CoverEditor({
     <div className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
       <div>
         <p className="text-sm font-semibold">Cover photo</p>
-        <p className="mt-0.5 text-xs text-foreground/55">
+        <p className="mt-0.5 text-xs text-muted">
           The banner across the top of the Family Fest page. This one belongs to{" "}
           {config.name} — putting up a new one next year won&rsquo;t change what{" "}
           {config.year}&rsquo;s archive shows.
@@ -118,10 +121,10 @@ function CoverEditor({
         <img
           src={mediaSrc(config.coverUrl)}
           alt="This year's cover"
-          className="max-h-48 w-full rounded-xl object-cover"
+          className="max-h-72 w-full rounded-xl object-contain"
         />
       ) : (
-        <p className="rounded-xl bg-primary/5 px-3 py-6 text-center text-xs text-foreground/55">
+        <p className="rounded-xl bg-primary/5 px-3 py-6 text-center text-xs text-muted">
           No cover set for {config.year} yet — the page is showing the built-in art.
         </p>
       )}
@@ -172,11 +175,6 @@ const BG_STYLES: { key: FestBgStyle; label: string; note: string }[] = [
   { key: "image", label: "Photo or pattern", note: "Your own image behind the page." },
 ];
 
-const FONTS: { key: FestFont; label: string; note: string }[] = [
-  { key: "cinzel", label: "Cinzel", note: "Roman inscription serif — the 2026 look." },
-  { key: "playfair", label: "Playfair", note: "High-contrast classic serif." },
-  { key: "sans", label: "App default", note: "Matches the rest of the resort app." },
-];
 
 function ThemeEditor({
   config,
@@ -195,7 +193,10 @@ function ThemeEditor({
   // Realtime brings in another editor's save).
   useEffect(() => {
     setDraft(config.look);
-  }, [config.look]);
+    // By VALUE: every save anywhere reloads the config as a new object, which used
+    // to wipe whatever was half-edited here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(config.look)]);
 
   const set = <K extends keyof FestTheme>(key: K, value: FestTheme[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -244,12 +245,12 @@ function ThemeEditor({
     <div className="space-y-4 rounded-2xl bg-card p-4 ring-1 ring-border">
       <div>
         <p className="text-sm font-semibold">Theme colours &amp; background</p>
-        <p className="mt-0.5 text-xs text-foreground/55">
+        <p className="mt-0.5 text-xs text-muted">
           Restyles the whole Family Fest section for {config.name}. Past years keep the look they
           had, so changing this can&rsquo;t repaint the archive.
         </p>
         {!hasCustomLook(draft) && (
-          <p className="mt-2 rounded-xl bg-primary/5 px-3 py-2 text-xs text-foreground/60">
+          <p className="mt-2 rounded-xl bg-primary/5 px-3 py-2 text-xs text-muted">
             Using the built-in parchment look. Pick a starting point below, or change any single
             colour.
           </p>
@@ -258,17 +259,18 @@ function ThemeEditor({
 
       {/* Presets */}
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
           Start from
         </p>
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {FEST_PRESETS.map((p) => (
             <button
               key={p.key}
               type="button"
-              onClick={() => setDraft({ ...p.theme })}
+              // The cover choice is about the photo, not the palette, so a preset keeps it.
+              onClick={() => setDraft((d) => ({ ...p.theme, cover: d.cover, coverFocus: d.coverFocus }))}
               title={p.blurb}
-              className="press shrink-0 rounded-xl px-3 py-2 text-left ring-1 ring-border"
+              className="press min-w-0 rounded-xl px-3 py-2.5 text-left ring-1 ring-border"
               style={{ backgroundColor: p.theme.card ?? FEST_LOOK_DEFAULTS.card }}
             >
               <span className="flex items-center gap-1.5">
@@ -282,8 +284,11 @@ function ThemeEditor({
                 ))}
               </span>
               <span
-                className="mt-1 block text-xs font-semibold"
-                style={{ color: p.theme.ink ?? FEST_LOOK_DEFAULTS.ink }}
+                className="mt-1.5 block text-sm font-semibold leading-tight"
+                style={{
+                  color: p.theme.ink ?? FEST_LOOK_DEFAULTS.ink,
+                  fontFamily: FEST_FONTS.find((f) => f.key === (p.theme.font ?? "cinzel"))?.css,
+                }}
               >
                 {p.name}
               </span>
@@ -297,7 +302,7 @@ function ThemeEditor({
 
       {/* Colours */}
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
           Colours
         </p>
         {COLOR_ROWS.map((row) => (
@@ -310,11 +315,23 @@ function ThemeEditor({
             onChange={(v) => set(row.key, v)}
           />
         ))}
+        <ColorRow
+          label="Headings"
+          note="The fest name and section titles."
+          value={hexOrNull(draft.heading)}
+          fallback={hexOrNull(draft.primary) ?? FEST_LOOK_DEFAULTS.primary}
+          onChange={(v) => set("heading", v)}
+        />
+        {autoContrastNotes(draft).map((n) => (
+          <p key={n} className="rounded-xl bg-primary/5 px-3 py-2 text-xs text-muted">
+            ✓ {n}
+          </p>
+        ))}
       </div>
 
       {/* Background */}
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
           Background
         </p>
         <div className="grid grid-cols-3 gap-2">
@@ -337,6 +354,16 @@ function ThemeEditor({
           {BG_STYLES.find((s) => s.key === bgStyle)?.note}
         </p>
 
+        {bgStyle === "default" && (
+          <ColorRow
+            label="Fade into"
+            note="A second colour at the bottom of the page."
+            value={hexOrNull(draft.background2)}
+            fallback={hexOrNull(draft.background) ?? FEST_LOOK_DEFAULTS.background}
+            onChange={(v) => set("background2", v)}
+          />
+        )}
+
         {bgStyle === "image" && (
           <div className="space-y-2 rounded-xl bg-primary/5 p-3">
             {draft.bgImageUrl ? (
@@ -347,7 +374,7 @@ function ThemeEditor({
                 className="max-h-32 w-full rounded-lg object-cover"
               />
             ) : (
-              <p className="py-3 text-center text-xs text-foreground/55">
+              <p className="py-3 text-center text-xs text-muted">
                 No background image yet.
               </p>
             )}
@@ -404,7 +431,7 @@ function ThemeEditor({
               ))}
             </div>
             <label className="block">
-              <span className="text-[11px] font-semibold text-foreground/60">
+              <span className="text-[11px] font-semibold text-muted">
                 How strongly it shows through — {draft.bgImageOpacity ?? 35}%
               </span>
               <input
@@ -429,16 +456,17 @@ function ThemeEditor({
 
       {/* Font */}
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
           Heading font
         </p>
-        <div className="grid grid-cols-3 gap-2">
-          {FONTS.map((f) => (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {FEST_FONTS.map((f) => (
             <button
               key={f.key}
               type="button"
               onClick={() => set("font", f.key)}
-              className={`press rounded-xl px-2 py-2 text-xs font-semibold ring-1 ${
+              style={{ fontFamily: f.css }}
+              className={`press min-h-11 rounded-xl px-2 py-2 text-base ring-1 ${
                 (draft.font ?? "cinzel") === f.key
                   ? "bg-primary text-white ring-primary"
                   : "bg-primary/5 text-primary ring-border"
@@ -449,18 +477,61 @@ function ThemeEditor({
           ))}
         </div>
         <p className="text-[11px] text-faint">
-          {FONTS.find((f) => f.key === (draft.font ?? "cinzel"))?.note}
+          {FEST_FONTS.find((f) => f.key === (draft.font ?? "cinzel"))?.note}
         </p>
       </div>
 
+      {/* Shapes */}
+      <ChoiceRow
+        label="Corners"
+        value={draft.corners ?? "soft"}
+        options={[["square", "Square"], ["soft", "Soft"], ["round", "Extra round"]]}
+        onChange={(v) => set("corners", v)}
+      />
+      <ChoiceRow
+        label="Card style"
+        value={draft.cards ?? "outline"}
+        options={[["outline", "Outline"], ["shadow", "Shadow"], ["flat", "Plain"]]}
+        onChange={(v) => set("cards", v)}
+      />
+      <ChoiceRow
+        label="Cover photo"
+        value={draft.cover ?? "full"}
+        options={[["full", "Whole photo"], ["banner", "Cropped strip"], ["none", "Hide it"]]}
+        onChange={(v) => set("cover", v)}
+      />
+      {draft.cover === "banner" && (
+        <label className="block">
+          <span className="text-xs text-muted">Which part to keep: top to bottom</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={draft.coverFocus ?? 50}
+            onChange={(e) => set("coverFocus", Number(e.target.value))}
+            className="mt-1 w-full accent-[var(--color-primary)]"
+          />
+          {config.coverUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={mediaSrc(config.coverUrl)}
+              alt="Cropped cover preview"
+              className="mt-1 h-32 w-full rounded-xl object-cover"
+              style={{ objectPosition: `50% ${draft.coverFocus ?? 50}%` }}
+            />
+          )}
+        </label>
+      )}
+
       {/* Live preview — the real components, in the draft look. */}
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-foreground/50">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
           Preview
         </p>
         <div
           style={previewStyle}
-          className="overflow-hidden rounded-2xl ring-1 ring-border"
+          className={`ff-reset ff-section overflow-hidden rounded-2xl ring-1 ring-border ${festThemeClass(draft)}`}
         >
           <div
             className="space-y-2 p-4"
@@ -473,11 +544,13 @@ function ThemeEditor({
               color: "var(--color-foreground)",
             }}
           >
-            <p className="font-display text-[11px] font-semibold uppercase tracking-[0.15em] text-primary">
-              ⚜ {config.theme || "Your theme"} ⚜
+            <h1 className="text-center text-2xl font-bold leading-tight">{config.name}</h1>
+            <p className="text-center font-display text-base font-semibold text-primary">
+              {config.theme || "Your theme"}
             </p>
-            <div className="rounded-xl bg-card p-3 ring-1 ring-border">
-              <p className="text-sm font-bold">{config.name}</p>
+            <h2 className="ff-h text-lg font-semibold">The whole week</h2>
+            <div className="rounded-2xl bg-card p-3 ring-1 ring-border">
+              <p className="text-sm font-bold">Friday Fish Fry</p>
               <p className="mt-0.5 text-xs" style={{ opacity: 0.7 }}>
                 Body text on a card — this is most of the section.
               </p>
@@ -509,7 +582,7 @@ function ThemeEditor({
       )}
 
       <div className="space-y-2">
-        {save.status && <p className="text-center text-xs text-foreground/60">{save.status}</p>}
+        {save.status && <p className="text-center text-xs text-muted">{save.status}</p>}
         <div className="flex gap-2">
           <button
             type="button"
@@ -533,6 +606,83 @@ function ThemeEditor({
   );
 }
 
+/** A small set of mutually exclusive choices, one tap each. */
+function ChoiceRow<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: [T, string][];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div className="space-y-2">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-faint">{label}</p>
+      <div className="grid grid-cols-3 gap-2">
+        {options.map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={value === k}
+            onClick={() => onChange(k)}
+            className={`press min-h-11 rounded-xl px-2 py-2 text-xs font-semibold ring-1 ${
+              value === k ? "bg-primary text-white ring-primary" : "bg-primary/5 text-primary ring-border"
+            }`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Up to five emoji beside the theme name — the same ones the iOS app shows. */
+function IconsEditor({ config, onChanged }: { config: FestConfigContent; onChanged: () => void }) {
+  const save = useSaveStatus();
+  const saved = config.icons.join(" ");
+  const [value, setValue] = useState(saved);
+  useEffect(() => setValue(saved), [saved]);
+  // Split on what a person sees as one emoji, so 🧙🏻‍♂️ counts once.
+  const icons = Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value), (s) => s.segment)
+    .filter((s) => /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(s))
+    .slice(0, 5);
+  return (
+    <div className="space-y-2 rounded-2xl bg-card p-4 ring-1 ring-border">
+      <p className="text-sm font-semibold">Theme icons</p>
+      <p className="text-xs text-muted">Up to five emoji, shown beside the theme name here and in the iPhone app.</p>
+      <div className="flex gap-2">
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="🪩 🕺 ✌️ 🌼"
+          aria-label="Theme icons"
+          className="min-w-0 flex-1 rounded-xl bg-background px-3 py-2 text-lg ring-1 ring-border outline-none focus:ring-2 focus:ring-primary"
+        />
+        <button
+          type="button"
+          disabled={save.pending || icons.join(" ") === saved}
+          onClick={() =>
+            save.run(async () => {
+              const { error } = await saveFestIcons(icons);
+              if (error) return error;
+              onChanged();
+              return "Saved.";
+            })
+          }
+          className="press rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          Save
+        </button>
+      </div>
+      {save.status && <p className="text-xs text-muted">{save.status}</p>}
+    </div>
+  );
+}
+
 /**
  * One colour: a native picker plus an explicit "default" state.
  *
@@ -542,7 +692,7 @@ function ThemeEditor({
  * expressible, which is the difference between a year that uses the built-in
  * look and one that has hardcoded today's built-in hexes into its own row.
  */
-function ColorRow({
+export function ColorRow({
   label,
   note,
   value,
@@ -567,9 +717,25 @@ function ColorRow({
       />
       <div className="min-w-0 flex-1">
         <p className="text-xs font-semibold">{label}</p>
-        <p className="text-[11px] text-foreground/55">{note}</p>
+        <p className="text-[11px] text-muted">{note}</p>
+        {/* Typing a code is how you match a colour from a t-shirt or a poster. */}
+        <input
+          key={shown}
+          defaultValue={shown}
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            const hex = hexOrNull(v.startsWith("#") ? v : `#${v}`);
+            if (!hex) e.target.value = shown;
+            else if (hex.toLowerCase() !== shown.toLowerCase()) onChange(hex);
+          }}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          aria-label={`${label} colour code`}
+          autoCapitalize="none"
+          spellCheck={false}
+          className="mt-1 w-20 rounded-md bg-card px-1.5 py-0.5 font-mono text-[11px] ring-1 ring-border outline-none focus:ring-2 focus:ring-primary"
+        />
       </div>
-      <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-foreground/60">
+      <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
         <input
           type="checkbox"
           checked={value == null}

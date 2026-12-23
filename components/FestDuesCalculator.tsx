@@ -84,12 +84,12 @@ export function FestDuesCalculator({
   const dailyHasPricing = dailyTiers.some((t) => t.amount != null);
 
   return (
-    <div className="rounded-2xl bg-primary/10 p-4">
-      <p className="text-center text-xs font-semibold uppercase tracking-wide text-primary">
+    <div className="rounded-2xl bg-card p-4 ring-1 ring-border">
+      <p className="text-center text-sm font-semibold text-primary">
         {title}
       </p>
       {dues.length > 0 ? (
-        <p className="mt-1 text-center text-[11px] text-foreground/50">
+        <p className="mt-1 text-center text-[11px] text-muted">
           Use +/- for how many you&rsquo;re paying for — the total fills in below.
         </p>
       ) : (
@@ -99,7 +99,7 @@ export function FestDuesCalculator({
            "Adult / Kid / Per day / Without food" list as though it had been
            decided. Fixed at the source (`seedEmpty`, lib/festContent.ts), which
            makes saying so honestly this component's job. */
-        <p className="mt-1 text-center text-[11px] text-foreground/50">
+        <p className="mt-1 text-center text-[11px] text-muted">
           Dues for this year haven&rsquo;t been set yet.
         </p>
       )}
@@ -115,7 +115,7 @@ export function FestDuesCalculator({
       {dailyHasPricing && (
         <div className="mt-4 border-t border-border/60 pt-3">
           <p className="text-xs font-semibold text-foreground/60">Paying by the day?</p>
-          <p className="mt-0.5 text-[11px] text-foreground/45">
+          <p className="mt-0.5 text-[11px] text-muted">
             Only for someone not staying the whole week. Set the days once — it applies to everyone below.
           </p>
           <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-background px-3 py-2 ring-1 ring-border">
@@ -146,7 +146,7 @@ export function FestDuesCalculator({
           <button
             type="button"
             onClick={reset}
-            className="press w-full text-center text-xs font-medium text-foreground/50 underline underline-offset-2"
+            className="press w-full text-center text-xs font-medium text-muted underline underline-offset-2"
           >
             Reset
           </button>
@@ -172,7 +172,7 @@ function DuesRow({
       <div className="min-w-0 flex-1">
         <p className="text-sm text-foreground/80">
           {tier.label}
-          {tier.note && <span className="text-foreground/50"> · {tier.note}</span>}
+          {tier.note && <span className="text-muted"> · {tier.note}</span>}
         </p>
         <p className="text-xs font-bold text-primary">
           {tier.amount != null ? `$${tier.amount}${perDaySuffix ? "/day" : ""}` : "TBD"}

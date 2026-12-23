@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useFestContent } from "@/lib/useFestContent";
-import { formatDateLong, formatTime } from "@/lib/format";
+import { formatDateLong } from "@/lib/format";
 import { eventDays } from "@/lib/events";
-import { FAMILY_FEST } from "@/lib/data";
+import { isDinnerPlanned, isSet, timeOrTbd } from "@/lib/dinners";
 import { Protected, PrivateName } from "@/components/Guard";
 import { CallTextButtons } from "@/components/CallTextButtons";
 import { DinnerDetailsEditSheet } from "@/components/DinnerDetailsEditSheet";
@@ -34,7 +34,7 @@ import type { Dinner } from "@/lib/types";
  * fallback offline) — static-export safe, all client-side.
  */
 export default function FestDinnersPage() {
-  const { dinners, reload } = useFestContent({ realtime: true });
+  const { config, dinners, reload } = useFestContent({ realtime: true });
   const { userId } = useIdentity();
   const uid = userId;
   const [members, setMembers] = useState<FestMemberOption[]>([]);
@@ -59,13 +59,18 @@ export default function FestDinnersPage() {
   };
 
   const sorted = [...dinners].sort((a, b) => a.day.localeCompare(b.day));
-  const festDayOptions = eventDays(FAMILY_FEST.startDate, FAMILY_FEST.endDate);
+  // THIS year's days. These were the in-code 2026 dates, so editing a 2027 dinner
+  // offered only last year's days to move it to.
+  const festDayOptions = eventDays(config.startDate, config.endDate);
+  const page = config.layout.pages?.dinners;
 
   return (
     <div className="space-y-4 pt-1">
       <header className="space-y-1">
-        <h1 className="text-xl font-bold tracking-tight">Dinners</h1>
-        <p className="text-sm text-foreground/60">This week&apos;s dinner menu, night by night.</p>
+        <h1 className="text-xl font-bold tracking-tight">{page?.title ?? "Dinners"}</h1>
+        <p className="whitespace-pre-line text-sm text-muted">
+          {page?.note ?? "This week's dinner menu, night by night."}
+        </p>
       </header>
 
       {sorted.length === 0 ? (
@@ -115,58 +120,8 @@ function DinnerCard({
   const [editing, setEditing] = useState(false);
   const canEditThis = canEditAll || Boolean(uid && (dinner.chefUserId === uid || dinner.crewUserIds.includes(uid)));
   const fullEdit = canEditAll && Boolean(draft);
-  return (
-    <div
-      style={{ "--i": Math.min(index, 8) } as React.CSSProperties}
-      className="rise space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border"
-    >
-      <div className="flex items-baseline justify-between gap-3 border-b border-border/60 pb-3">
-        <div className="min-w-0">
-          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.15em] text-primary">
-            {formatDateLong(dinner.day)}
-          </p>
-          <p className="mt-0.5 truncate text-lg font-semibold">
-            {dinner.emoji} {dinner.title}
-          </p>
-        </div>
-        <p className="shrink-0 text-sm font-semibold text-accent">{formatTime(dinner.time)}</p>
-      </div>
-
-      {canEditThis && (
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="press rounded-full bg-background px-3 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/25"
-        >
-          ✏️ Edit this dinner
-        </button>
-      )}
-
-      <p className="text-base leading-relaxed text-foreground/85">{dinner.menu}</p>
-
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-3 border-t border-border/60 pt-3">
-        <div>
-          <p className="text-[11px] uppercase tracking-wide text-foreground/40">Head chef</p>
-          <p className="mt-0.5 text-sm font-semibold">
-            <PrivateName name={dinner.chef.name} />
-          </p>
-          <div className="mt-1.5">
-            <CallTextButtons phone={dinner.chef.phone} />
-          </div>
-        </div>
-
-        {dinner.houses.length > 0 && (
-          <div>
-            <p className="text-[11px] uppercase tracking-wide text-foreground/40">Crew</p>
-            <div className="mt-1">
-              <Protected label="Sign in to see who's cooking">
-                <p className="text-sm font-medium text-accent">{dinner.houses.join(" · ")}</p>
-              </Protected>
-            </div>
-          </div>
-        )}
-      </div>
-
+  const editSheet = (
+    <>
       {editing && fullEdit && draft && (
         <DinnerSheet
           draft={draft}
@@ -183,6 +138,87 @@ function DinnerCard({
       {editing && !fullEdit && (
         <DinnerDetailsEditSheet dinner={dinner} onClose={() => setEditing(false)} onSaved={onSaved} />
       )}
+    </>
+  );
+
+  // Nobody has planned this one yet: one slim row, not a tall card of "TBD"s.
+  if (!isDinnerPlanned(dinner)) {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3 ring-1 ring-border">
+        <span aria-hidden className="text-xl">{dinner.emoji}</span>
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-semibold">{dinner.title}</p>
+          <p className="text-xs text-muted">{formatDateLong(dinner.day)} · Not planned yet</p>
+        </div>
+        {canEditThis && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="press min-h-11 shrink-0 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary"
+          >
+            Plan it
+          </button>
+        )}
+        {editSheet}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{ "--i": Math.min(index, 8) } as React.CSSProperties}
+      className="rise space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border"
+    >
+      <div className="flex items-baseline justify-between gap-3 border-b border-border/60 pb-3">
+        <div className="min-w-0">
+          <p className="font-display text-[11px] font-semibold uppercase tracking-[0.15em] text-primary">
+            {formatDateLong(dinner.day)}
+          </p>
+          <p className="mt-0.5 break-words text-lg font-semibold leading-snug">
+            {dinner.emoji} {dinner.title}
+          </p>
+        </div>
+        <p className="shrink-0 text-sm font-semibold text-accent">{timeOrTbd(dinner.time)}</p>
+      </div>
+
+      {canEditThis && (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="press rounded-full bg-background px-3 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/25"
+        >
+          ✏️ Edit this dinner
+        </button>
+      )}
+
+      <p className="whitespace-pre-line break-words text-base leading-relaxed text-foreground/85">
+        {isSet(dinner.menu) ? dinner.menu : "Menu coming soon"}
+      </p>
+
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-3 border-t border-border/60 pt-3">
+        <div>
+          <p className="text-[11px] uppercase tracking-wide text-faint">Head chef</p>
+          <p className="mt-0.5 text-sm font-semibold">
+            <PrivateName name={dinner.chef.name} />
+          </p>
+          <div className="mt-1.5">
+            <CallTextButtons phone={dinner.chef.phone} />
+          </div>
+        </div>
+
+        {dinner.houses.length > 0 && (
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-faint">Crew</p>
+            <div className="mt-1">
+              <Protected label="Sign in to see who's cooking">
+                <p className="text-sm font-medium text-accent">{dinner.houses.join(" · ")}</p>
+              </Protected>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {editSheet}
     </div>
   );
 }

@@ -51,7 +51,7 @@ export function FestScheduleDetail({ id, fallback }: { id: string; fallback: Sch
       <BackLink href="/family-fest" label="Family Fest" />
 
       <header className="space-y-1">
-        <p className="text-xs text-foreground/50">
+        <p className="text-xs text-muted">
           {event.anytime ? "Anytime all week" : formatDateLong(event.day)} · {formatEventTime(event)}
           {event.end ? `–${formatTime(event.end)}` : ""}
         </p>
@@ -79,7 +79,7 @@ export function FestScheduleDetail({ id, fallback }: { id: string; fallback: Sch
 
       {event.lead && (
         <section className="rounded-2xl bg-card p-4 ring-1 ring-border">
-          <p className="text-[11px] uppercase tracking-wide text-foreground/40">In charge</p>
+          <p className="text-[11px] uppercase tracking-wide text-muted">In charge</p>
           <p className="mt-0.5 text-sm font-semibold"><PrivateName name={event.lead.name} /></p>
           <div className="mt-3">
             <CallTextButtons phone={event.lead.phone} />

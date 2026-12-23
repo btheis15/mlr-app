@@ -19,7 +19,16 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { FAMILY_FEST } from "@/lib/data";
 import { WRAP_TAIL_DAYS, toISODate } from "@/lib/festSeason";
-import type { FestTheme, FestBgStyle, FestBgImageMode, FestFont } from "@/lib/festTheme";
+import {
+  COLUMN_FONTS,
+  FEST_FONTS,
+  hexOrNull,
+  type FestTheme,
+  type FestBgStyle,
+  type FestBgImageMode,
+  type FestFont,
+} from "@/lib/festTheme";
+import { parseFestLayout, type FestLayout } from "@/lib/festLayout";
 
 /** One fest year — the `fest_config` row, in app-facing shape. */
 export interface FestYear {
@@ -36,6 +45,10 @@ export interface FestYear {
   /** This year's palette / background / font overrides (0219). Every field
    *  optional; all-null renders the built-in `.ff-section` parchment look. */
   look: FestTheme;
+  /** Section order, names, colours and custom cards (0230). {} = standard. */
+  layout: FestLayout;
+  /** Up to 5 emoji for the theme (0228, shared with iOS). Empty = automatic. */
+  icons: string[];
 }
 
 /** The in-code seed year, used when there's no backend / the table is empty —
@@ -50,6 +63,8 @@ export const SEED_FEST_YEAR: FestYear = {
   theme: FAMILY_FEST.theme,
   coverUrl: null,
   look: {},
+  layout: {},
+  icons: [],
 };
 
 interface ConfigYearRow {
@@ -71,6 +86,8 @@ interface ConfigYearRow {
   theme_bg_image_mode?: string | null;
   theme_bg_image_opacity?: number | null;
   theme_font?: string | null;
+  theme_icons?: string[] | null;
+  layout?: unknown;
 }
 
 /** The columns that existed before migration 0219 — the narrow retry below. */
@@ -98,7 +115,10 @@ export async function fetchFestYears(): Promise<FestYear[]> {
   const read = (columns: string) =>
     sb.from("fest_config").select(columns).order("fest_year", { ascending: false });
   try {
-    let { data, error } = await read(`${BASE_COLUMNS}, ${LOOK_COLUMNS}`);
+    // Newest column group peels off first (0230 + 0228, then 0219).
+    let { data, error } = await read(`${BASE_COLUMNS}, ${LOOK_COLUMNS}, theme_icons, layout`);
+    if (error) ({ data, error } = await read(`${BASE_COLUMNS}, ${LOOK_COLUMNS}, theme_icons`));
+    if (error) ({ data, error } = await read(`${BASE_COLUMNS}, ${LOOK_COLUMNS}`));
     if (error) ({ data, error } = await read(BASE_COLUMNS));
     if (error) return [SEED_FEST_YEAR];
     const rows = (data ?? []) as unknown as ConfigYearRow[];
@@ -117,9 +137,12 @@ function oneOf<T extends string>(v: string | null | undefined, allowed: readonly
 
 const BG_STYLES = ["default", "flat", "image"] as const satisfies readonly FestBgStyle[];
 const BG_MODES = ["cover", "tile"] as const satisfies readonly FestBgImageMode[];
-const FONTS = ["cinzel", "playfair", "sans"] as const satisfies readonly FestFont[];
+
 
 function mapYear(r: ConfigYearRow): FestYear {
+  const layout = parseFestLayout(r.layout);
+  const st = (layout.style ?? {}) as Record<string, string | undefined>;
+  const focus = Number(st.coverFocus);
   return {
     year: r.fest_year,
     name: r.name,
@@ -139,8 +162,20 @@ function mapYear(r: ConfigYearRow): FestYear {
       bgImageUrl: r.theme_bg_image_url ?? null,
       bgImageMode: oneOf(r.theme_bg_image_mode, BG_MODES),
       bgImageOpacity: typeof r.theme_bg_image_opacity === "number" ? r.theme_bg_image_opacity : null,
-      font: oneOf(r.theme_font, FONTS),
+      // The column wins: iOS writes it, and clears it only when nothing it knows is
+      // picked. The web-only fonts sit in the layout.
+      font:
+        oneOf<FestFont>(r.theme_font, COLUMN_FONTS) ??
+        oneOf<FestFont>(st.font, FEST_FONTS.map((f) => f.key)),
+      heading: hexOrNull(st.heading),
+      background2: hexOrNull(st.background2),
+      corners: oneOf(st.corners, ["square", "soft", "round"] as const),
+      cards: oneOf(st.cards, ["outline", "shadow", "flat"] as const),
+      cover: oneOf(st.cover, ["full", "banner", "none"] as const),
+      coverFocus: st.coverFocus != null && Number.isFinite(focus) ? Math.min(100, Math.max(0, focus)) : null,
     },
+    layout,
+    icons: (r.theme_icons ?? []).filter((i) => i.trim()).slice(0, 5),
   };
 }
 

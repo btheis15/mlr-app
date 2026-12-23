@@ -143,6 +143,10 @@ body {
   background: transparent;
 }
 
+/* A row that scrolls sideways by touch, without a scrollbar under it. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 /* Opt-in script wordmark (the "Muskellunge Lake" hand-script on the logo). */
 .font-script {
   font-family: var(--font-script);
@@ -178,7 +182,11 @@ body {
   z-index: 45;
 }
 
-:root {
+/* `.ff-reset` puts the built-in look back INSIDE a section wearing another year's
+   (the archive): an unset look emits nothing, so without this a 2026 page inherits
+   whatever colours the current year picked. */
+:root,
+.ff-reset {
   --ff-ambient-bg: #f4ecd8;
   --ff-ambient-image:
     radial-gradient(120% 80% at 50% 0%, rgba(139, 46, 46, 0.05), transparent 55%),
@@ -208,6 +216,8 @@ body {
   --color-border: #d8c7a3; /* tan / vellum hairline */
   --color-primary: #8b2e2e; /* heraldic wine (gules) */
   --color-accent: #1e3a8a; /* heraldic azure */
+  --color-muted: color-mix(in srgb, var(--color-foreground) 82%, transparent);
+  --color-faint: color-mix(in srgb, var(--color-foreground) 72%, transparent);
   --font-display: var(--font-cinzel), Georgia, "Iowan Old Style", "Times New Roman", serif;
   /* Aged-vellum atmosphere: a faint heraldic-wine glow up top + a soft sepia
      vignette at the bottom over a warm parchment wash — moodier than flat
@@ -260,12 +270,44 @@ html[data-ff] {
   }
 }
 
-/* In the Family Fest section, titles get the Roman-inscription display serif. */
+/* In the Family Fest section, titles get the year's display font (Cinzel unless a
+   year picked another). Most of those come in one weight, so never fake a bold. */
 .ff-section h1,
+.ff-section .ff-h,
 .ff-section .font-display {
   font-family: var(--font-display);
   letter-spacing: 0.02em;
+  font-synthesis: none;
 }
+.ff-section h1 { color: var(--ff-heading, inherit); }
+.ff-section .ff-h { color: var(--ff-heading, var(--ff-primary-text, var(--color-primary))); }
+
+/* A year may pick colours too light for words (2027's yellow). Fills keep the
+   picked colour; TEXT uses a readable shade, and text ON a fill flips dark when
+   white wouldn't show. The --ff-*-text / --ff-on-* values come from
+   lib/festTheme.ts and are only set when the picked colour needs help. */
+.ff-reset {
+  --ff-primary-text: initial;
+  --ff-accent-text: initial;
+  --ff-on-primary: initial;
+  --ff-on-accent: initial;
+  --ff-heading: initial;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+}
+.ff-section .text-primary { color: var(--ff-primary-text, var(--color-primary)); }
+.ff-section .text-accent { color: var(--ff-accent-text, var(--color-accent)); }
+.ff-section :is(.bg-primary, .ff-on-primary) { --color-white: var(--ff-on-primary, #fff); }
+.ff-section .bg-accent { --color-white: var(--ff-on-accent, #fff); }
+
+/* Card style (Planner → Look). The ring utility IS a box-shadow, so these replace it. */
+.ff-cards-shadow .bg-card.rounded-2xl { box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 22px -8px rgb(0 0 0 / 0.22); }
+.ff-cards-flat .bg-card.rounded-2xl { box-shadow: none; }
+
+/* A sheet's full-screen wrapper needs the fest's colours but not its backdrop:
+   painted, it hid the page you opened the sheet from. */
+.ff-section.ff-overlay { background: none; }
 
 /* ---------- Motion system: GPU-only (transform + opacity) ---------- */
 /* iOS-feel curves. Page/sheet use a gentle ease-out; tap is snappier. */

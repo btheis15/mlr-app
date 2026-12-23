@@ -5,13 +5,14 @@ import { usePathname } from "next/navigation";
 import { LayoutGroup, motion } from "framer-motion";
 import { useFestContent } from "@/lib/useFestContent";
 import { useFestSeason } from "@/lib/useFestSeason";
+import { FEST_PAGES, type FestPageKey } from "@/lib/festLayout";
 
 /**
  * The Family Fest section's in-section sub-nav: parchment pill links to each
  * fest surface, sticky at the top of the content so it's always one tap to hop
  * between Overview / Dinners / Pay / Past Years. (Photos deliberately live only
  * on the Feed tab — no fest photos page.) The pill set is SEASON-AWARE — see
- * CONCLUDED_LINKS below. There's deliberately no "Schedule" pill — the
+ * CONCLUDED below. There's deliberately no "Schedule" pill — the
  * Overview page already renders the full week via FestWeek, so a separate
  * Schedule tab was showing the exact same accordion a second time; the
  * standalone `/family-fest/schedule` index + `schedule/[id]` detail routes are
@@ -28,12 +29,12 @@ import { useFestSeason } from "@/lib/useFestSeason";
  * targets and the row scrolls horizontally on narrow screens.
  */
 
-const LINKS = [
-  { href: "/family-fest", label: "Overview" },
-  { href: "/family-fest/dinners", label: "Dinners" },
-  { href: "/family-fest/pay", label: "Pay" },
-  { href: "/family-fest/past", label: "Past Years" },
-] as const;
+const HREFS: Record<FestPageKey, string> = {
+  overview: "/family-fest",
+  dinners: "/family-fest/dinners",
+  pay: "/family-fest/pay",
+  past: "/family-fest/past",
+};
 
 /**
  * Once the current fest is CONCLUDED, the nav drops to Overview + Past Years.
@@ -45,9 +46,7 @@ const LINKS = [
  * hand. (Each route still works if typed/linked directly; the nav just stops
  * pointing at them.)
  */
-const CONCLUDED_LINKS = LINKS.filter(
-  (l) => l.href === "/family-fest" || l.href === "/family-fest/past",
-);
+const CONCLUDED: FestPageKey[] = ["overview", "past"];
 
 /** Editor surfaces that keep their own full-window chrome — no pill nav. */
 const HIDDEN_PREFIXES = ["/family-fest/planner", "/family-fest/master"];
@@ -67,7 +66,12 @@ export function FamilyFestNav() {
 
   // `season` is null until mounted (SSR-safe): show the full set, matching the
   // server render, and let the concluded set swap in a tick later.
-  const links = season?.isConcluded ? CONCLUDED_LINKS : LINKS;
+  // Names and hidden tabs are the organizers' (Planner → Page). A hidden page
+  // still works by link; it just isn't advertised.
+  const pages = config.layout.pages ?? {};
+  const links = FEST_PAGES.filter((p) =>
+    season?.isConcluded ? CONCLUDED.includes(p.key) : !pages[p.key]?.hidden,
+  ).map((p) => ({ href: HREFS[p.key], label: pages[p.key]?.label ?? p.label }));
 
   return (
     <nav
@@ -78,7 +82,7 @@ export function FamilyFestNav() {
       className="sticky top-[var(--band-h)] z-30 -mx-4 bg-background/90 backdrop-blur"
     >
       <LayoutGroup id="ff-nav">
-        <div className="flex gap-1.5 overflow-x-auto px-4 py-2">
+        <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 py-2">
           {links.map((l) => {
             const active = isActive(pathname, l.href);
             return (
@@ -86,8 +90,8 @@ export function FamilyFestNav() {
                 key={l.href}
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={`press relative flex h-11 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-sm font-semibold ${
-                  active ? "text-white" : "bg-card text-foreground/70 ring-1 ring-border"
+                className={`press relative flex h-11 flex-auto shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3 text-sm font-semibold ${
+                  active ? "ff-on-primary text-white" : "bg-card text-foreground/70 ring-1 ring-border"
                 }`}
               >
                 {/* Shared-element pill glides between pills as the route changes

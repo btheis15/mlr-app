@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { MEDIA_URL } from "@/lib/media";
 import { useAppImages } from "@/lib/useAppImages";
 import { mediaSrc } from "@/lib/mediaToken";
+import type { FestCoverMode } from "@/lib/festTheme";
 
 // Family Fest cover photo.
 //
@@ -22,7 +23,23 @@ import { mediaSrc } from "@/lib/mediaToken";
 const REMOTE = `${MEDIA_URL}/assets/site/family-fest-2026.jpg`;
 const FALLBACK = "/family-fest-2026.jpg";
 
-export function FestCover({ alt, coverUrl }: { alt: string; coverUrl?: string | null }) {
+/**
+ * `mode` is the organizers' choice (Planner → Look). "full" (the default) shows the
+ * WHOLE picture: covers are often posters, and the old fixed strip cut the top and
+ * bottom off them. A tall one is capped and sits on a blurred copy of itself.
+ * "banner" is the old cropped strip, with `focus` choosing which part to keep.
+ */
+export function FestCover({
+  alt,
+  coverUrl,
+  mode = "full",
+  focus = 50,
+}: {
+  alt: string;
+  coverUrl?: string | null;
+  mode?: FestCoverMode | null;
+  focus?: number | null;
+}) {
   const images = useAppImages();
   const yearCover = coverUrl?.trim() ? coverUrl.trim() : null;
   const preferred = yearCover ?? images["fest_cover"] ?? REMOTE;
@@ -33,13 +50,22 @@ export function FestCover({ alt, coverUrl }: { alt: string; coverUrl?: string | 
     setSrc(preferred);
   }, [preferred]);
 
+  if (mode === "none") return null;
+  const banner = mode === "banner";
+  const url = mediaSrc(src);
+
   return (
-    <div className="overflow-hidden rounded-2xl ring-1 ring-border shadow-sm">
+    <div className="relative overflow-hidden rounded-2xl ring-1 ring-border shadow-sm">
+      {!banner && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-xl" />
+      )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={mediaSrc(src)}
+        src={url}
         alt={alt}
-        className="block max-h-40 w-full object-cover"
+        className={`relative block w-full ${banner ? "h-44 object-cover" : "max-h-[22rem] object-contain"}`}
+        style={banner ? { objectPosition: `50% ${focus ?? 50}%` } : undefined}
         onError={() => {
           if (src !== FALLBACK) setSrc(FALLBACK);
         }}

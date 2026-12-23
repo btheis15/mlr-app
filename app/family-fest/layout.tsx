@@ -1,30 +1,6 @@
-import { Cinzel, Playfair_Display } from "next/font/google";
 import { FamilyFestNav } from "@/components/FamilyFestNav";
 import { FestSectionTheme } from "@/components/FestSectionTheme";
-
-// Roman-inscription serif for the Renaissance titles in this section. Self-hosted
-// by next/font (works offline as a PWA); feeds --font-display inside
-// `.ff-section` (see globals.css).
-const cinzel = Cinzel({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-cinzel",
-  display: "swap",
-});
-
-// The alternative display serif a fest year can pick instead (migration 0219 —
-// `fest_config.theme_font`). Loaded here rather than fetched per theme because
-// next/font self-hosts at build time, which is what makes the whole section work
-// offline as a PWA; a runtime Google Fonts <link> chosen from a DB column would
-// give up that guarantee, and be a third-party request on every fest page. Two
-// display faces plus the app's own sans is enough range for a themed year
-// without turning the font list into a download.
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-playfair",
-  display: "swap",
-});
+import { FEST_FONT_CLASS } from "./fonts";
 
 /**
  * Family Fest is a built-in SECTION of the resort app. This layout gives the
@@ -45,7 +21,7 @@ export default function FamilyFestLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <FestSectionTheme
-      className={`ff-section ${cinzel.variable} ${playfair.variable} -mx-4 min-h-[70vh] px-4 pt-2 pb-6`}
+      className={`ff-section ${FEST_FONT_CLASS} -mx-4 min-h-[70vh] px-4 pt-2 pb-6`}
     >
       <FamilyFestNav />
       {children}

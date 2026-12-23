@@ -16,7 +16,8 @@ import {
   type FestYear,
 } from "@/lib/festYears";
 import { toISODate } from "@/lib/festSeason";
-import { hexOrNull, type FestTheme } from "@/lib/festTheme";
+import { COLUMN_FONTS, hexOrNull, type FestTheme } from "@/lib/festTheme";
+import type { FestLayout } from "@/lib/festLayout";
 import type {
   ScheduleEvent,
   Dinner,
@@ -72,6 +73,8 @@ export const FALLBACK_CONFIG: FestConfigContent = {
   // Empty ⇒ the built-in `.ff-section` look, which is exactly what a
   // no-backend/first-paint render should show. See lib/festTheme.ts.
   look: {},
+  layout: {},
+  icons: [],
 };
 
 /** Seed dues tiers — all amounts TBD until set in the Planner. */
@@ -533,6 +536,8 @@ async function fetchYearContent(
       theme: y.theme,
       coverUrl: y.coverUrl,
       look: y.look,
+      layout: y.layout,
+      icons: y.icons,
     },
     // Empty table ⇒ keep the in-code seed, but ONLY for the year that seed
     // actually describes (see seedEmpty above). Any other year renders empty.
@@ -1136,6 +1141,7 @@ export async function shiftFestWeek(days: number): Promise<ConfigSaveResult> {
 export async function saveFestLook(look: FestTheme): Promise<{ error?: string }> {
   const sb = supabase;
   if (!sb) return { error: "Not available." };
+  const inColumn = look.font && (COLUMN_FONTS as readonly string[]).includes(look.font);
   const { error } = await sb
     .from("fest_config")
     .update({
@@ -1149,10 +1155,68 @@ export async function saveFestLook(look: FestTheme): Promise<{ error?: string }>
       theme_bg_image_url: look.bgImageUrl?.trim() || null,
       theme_bg_image_mode: look.bgImageMode ?? null,
       theme_bg_image_opacity: typeof look.bgImageOpacity === "number" ? look.bgImageOpacity : null,
-      theme_font: look.font ?? null,
+      theme_font: inColumn ? look.font : null,
       updated_at: new Date().toISOString(),
       updated_by: await currentUid(),
     })
+    .eq("fest_year", await activeFestYear());
+  if (error) return { error: error.message };
+  const style: Record<string, unknown> = {
+    heading: hexOrNull(look.heading),
+    background2: hexOrNull(look.background2),
+    corners: look.corners ?? null,
+    cards: look.cards ?? null,
+    cover: look.cover ?? null,
+    coverFocus: look.coverFocus ?? null,
+    font: look.font && !inColumn ? look.font : null,
+  };
+  for (const k of Object.keys(style)) if (style[k] == null) delete style[k];
+  const saved = await patchFestLayout({ style });
+  // Nothing beyond the original colours was picked, so there's nothing to lose.
+  if (saved.missing && Object.keys(style).length === 0) return {};
+  return saved.error ? { error: saved.missing ? `Colours saved. ${saved.error}` : saved.error } : {};
+}
+
+/**
+ * Replace the given top-level keys of this year's layout (migration 0230) and
+ * leave the rest. The Look and Page editors own different keys of the same JSON,
+ * so each re-reads the row first rather than writing back the copy it loaded.
+ */
+async function patchFestLayout(patch: Partial<FestLayout>): Promise<{ error?: string; missing?: boolean }> {
+  const sb = supabase;
+  if (!sb) return { error: "Not available." };
+  const year = await activeFestYear();
+  const { data, error } = await sb.from("fest_config").select("layout").eq("fest_year", year).maybeSingle();
+  if (error) {
+    const missing = error.code === "42703" || error.code === "PGRST204";
+    return { missing, error: missing ? "The rest needs a one-time database update first (migration 0230)." : error.message };
+  }
+  const current = (data?.layout ?? {}) as Record<string, unknown>;
+  const { data: rows, error: saveErr } = await sb
+    .from("fest_config")
+    .update({ layout: { ...current, ...patch }, updated_at: new Date().toISOString(), updated_by: await currentUid() })
+    .eq("fest_year", year)
+    .select("fest_year");
+  if (saveErr) return { error: saveErr.message };
+  // RLS filters rather than raising, so a refused save looks like success.
+  return rows?.length ? {} : { error: "That didn't save. You may not have access to edit this fest." };
+}
+
+/** Save the page layout (Planner → Page): everything except the look options. */
+export async function saveFestLayout(l: FestLayout): Promise<{ error?: string }> {
+  const { order, sections, cards, pages } = l;
+  const { error } = await patchFestLayout({ order, sections, cards, pages });
+  return error ? { error: error.replace(/^The rest needs/, "Page changes need") } : {};
+}
+
+/** The theme emoji (0228) — the same field the iOS app edits. */
+export async function saveFestIcons(icons: string[]): Promise<{ error?: string }> {
+  const sb = supabase;
+  if (!sb) return { error: "Not available." };
+  const clean = icons.map((i) => i.trim()).filter(Boolean).slice(0, 5);
+  const { error } = await sb
+    .from("fest_config")
+    .update({ theme_icons: clean.length ? clean : null })
     .eq("fest_year", await activeFestYear());
   return error ? { error: error.message } : {};
 }

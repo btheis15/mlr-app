@@ -24,7 +24,7 @@ import { familyFestEventId } from "@/lib/data";
 // against the 2026 event — offering 2026's days to pick from, and showing people
 // as already "going" because they'd answered for last year. Each fest year is
 // now its own synthesized event (`festResortEvent`, lib/events.ts).
-export function FestRsvp({ year }: { year: number }) {
+export function FestRsvp({ year, title, note }: { year: number; title?: string; note?: string }) {
   const FEST_EVENT_ID = familyFestEventId(year);
   const { today } = useDemoDate();
   const { isAdmin } = useIdentity();
@@ -93,18 +93,20 @@ export function FestRsvp({ year }: { year: number }) {
 
   return (
     <section className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-border">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold">
-          {collapsed ? "You’re in for Family Fest ✅" : "Are you coming to Family Fest?"}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-sm font-semibold leading-snug">
+          {collapsed ? "You’re in for Family Fest ✅" : (title ?? "Are you coming to Family Fest?")}
         </p>
         <button onClick={() => openSheet()} className="press shrink-0 text-xs font-medium text-primary">
           Who&rsquo;s coming ›
         </button>
       </div>
 
+      {note && !collapsed && <p className="whitespace-pre-line text-sm text-muted">{note}</p>}
+
       {collapsed ? (
         <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-xs text-foreground/60">{daysLabel}</p>
+          <p className="min-w-0 text-xs text-muted">{daysLabel}</p>
           <button
             onClick={() => setExpanded(true)}
             className="press shrink-0 text-xs font-medium text-primary"
@@ -118,15 +120,20 @@ export function FestRsvp({ year }: { year: number }) {
 
       {days.length > 1 && (
         <div>
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-xs text-foreground/55">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-muted">
               {myStatus === "going" ? "Which days you’ll be here" : "Who’s here each day"}
             </span>
             <button onClick={() => openSheet()} className="press shrink-0 text-xs font-medium text-primary">
               Pick your days ›
             </button>
           </div>
-          <div className="grid grid-flow-col auto-cols-[minmax(48px,1fr)] gap-1.5 overflow-x-auto">
+          {/* A normal week fits across even a small phone. A longer one scrolls, with
+              padding so the chips' outlines aren't clipped by the scroll box. */}
+          <div
+            className={`grid ${days.length > 7 ? "no-scrollbar -mx-1 grid-flow-col auto-cols-[3rem] gap-1.5 overflow-x-auto p-1" : "gap-1"}`}
+            style={days.length > 7 ? undefined : { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+          >
             {days.map((day) => {
               const d = new Date(`${day}T00:00:00`);
               const count = byDay[day]?.length ?? 0;
@@ -143,7 +150,7 @@ export function FestRsvp({ year }: { year: number }) {
                     on ? "bg-primary text-white ring-primary" : "bg-background text-foreground/70 ring-border"
                   }`}
                 >
-                  <span className="text-[10px] font-semibold uppercase tracking-wide opacity-75">
+                  <span className="text-[10px] font-semibold uppercase opacity-80">
                     {d.toLocaleDateString(undefined, { weekday: "short" })}
                   </span>
                   <span className="text-sm font-bold leading-none">{d.getDate()}</span>
@@ -151,7 +158,7 @@ export function FestRsvp({ year }: { year: number }) {
                   {!guest && (
                     <span
                       className={`text-[10px] font-semibold ${
-                        on ? "text-white/85" : count > 0 ? "text-primary" : "text-foreground/35"
+                        on ? "text-white/85" : count > 0 ? "text-primary" : "text-faint"
                       }`}
                     >
                       {count}
@@ -161,7 +168,7 @@ export function FestRsvp({ year }: { year: number }) {
               );
             })}
           </div>
-          <p className="mt-1 px-0.5 text-[11px] text-foreground/45">Tap a day to see who’s coming that day.</p>
+          <p className="mt-1 px-0.5 text-[11px] text-faint">Tap a day to see who’s coming that day.</p>
         </div>
       )}
 
@@ -169,12 +176,12 @@ export function FestRsvp({ year }: { year: number }) {
         <button
           type="button"
           onClick={promptSignIn}
-          className="press inline-flex items-center gap-1 text-xs font-medium text-foreground/45"
+          className="press inline-flex items-center gap-1 text-xs font-medium text-muted"
         >
           🔒 Sign in to see who&rsquo;s coming
         </button>
       ) : (
-        <p className="text-xs text-foreground/55">
+        <p className="text-xs text-muted">
           {counts.length ? counts.join(" · ") : "No RSVPs yet — be the first"}
         </p>
       )}

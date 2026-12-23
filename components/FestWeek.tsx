@@ -24,6 +24,8 @@ import {
   type ScheduleDraft,
 } from "@/lib/festContent";
 import type { ScheduleEvent, Dinner } from "@/lib/types";
+import { FestHeading } from "@/components/FestSections";
+import { dinnerLabel, isDinnerPlanned, isSet, timeOrTbd } from "@/lib/dinners";
 import { mediaSrc } from "@/lib/mediaToken";
 
 /**
@@ -42,6 +44,7 @@ export function FestWeek({
   endDate,
   onContentSaved,
   readOnly = false,
+  part,
 }: {
   events: ScheduleEvent[];
   dinners: Dinner[];
@@ -63,6 +66,9 @@ export function FestWeek({
    * round-trips fewer than the live hub.
    */
   readOnly?: boolean;
+  /** Render just one half, without its heading. The hub places (and names) the
+   *  two as separate sections; everything else shows both. */
+  part?: "anytime" | "week";
 }) {
   const { user, userId } = useIdentity();
   // Real session uid drives the chef/crew self-edit checks (no async round-trip).
@@ -123,9 +129,9 @@ export function FestWeek({
 
   return (
     <section className="space-y-3">
-      {anytimeEvents.length > 0 && (
+      {part !== "week" && anytimeEvents.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-semibold text-accent">🗺️ Anytime all week</h2>
+          {!part && <FestHeading>🗺️ Anytime all week</FestHeading>}
           <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">
             <ul>
               {anytimeEvents.map((e) => (
@@ -146,11 +152,7 @@ export function FestWeek({
         </div>
       )}
 
-      {days.length > 0 && (
-        <h2 className="text-sm font-semibold text-primary">
-          The whole week
-        </h2>
-      )}
+      {!part && days.length > 0 && <FestHeading>The whole week</FestHeading>}
 
       {/* A year with no plan of its own says so. It used to be impossible to see
           this state on the hub, because an empty current year was backfilled
@@ -159,7 +161,7 @@ export function FestWeek({
           the content layer (`seedEmpty`, lib/festContent.ts), which makes this
           the state a fresh year actually lands in. Not shown in the archive: a
           finished year with no schedule already has its own copy. */}
-      {days.length === 0 && anytimeEvents.length === 0 && !readOnly && (
+      {days.length === 0 && anytimeEvents.length === 0 && !readOnly && part !== "anytime" && (
         <div className="rounded-2xl bg-card p-4 text-center ring-1 ring-border">
           <p className="text-sm font-semibold">The week isn&rsquo;t planned yet</p>
           <p className="mt-1 text-xs text-foreground/60">
@@ -176,7 +178,7 @@ export function FestWeek({
         </div>
       )}
 
-      <div className="space-y-3">
+      {part !== "anytime" && <div className="space-y-3">
         {days.map((day, i) => {
           const dayEvents = eventsForDay(dayEventsAll, day);
           const dinner = dinnerForDay(dinners, day);
@@ -187,7 +189,7 @@ export function FestWeek({
               className="rise overflow-hidden rounded-2xl bg-card ring-1 ring-border"
             >
               <div className="border-b border-border/60 px-4 py-2.5">
-                <p className="text-sm font-semibold">{formatDateLong(day)}</p>
+                <p className="ff-h text-sm font-semibold">{formatDateLong(day)}</p>
               </div>
               <ul>
                 {/* Events + the dinner in one time-ordered timeline, so the
@@ -216,17 +218,18 @@ export function FestWeek({
                       days={festDayOptions}
                       members={members}
                       onSaved={onSaved}
+                      readOnly={readOnly}
                     />
                   ),
                 )}
                 {dayEvents.length === 0 && !dinner && (
-                  <li className="px-4 py-3 text-xs text-foreground/45">Nothing scheduled yet.</li>
+                  <li className="px-4 py-3 text-xs text-muted">Nothing scheduled yet.</li>
                 )}
               </ul>
             </div>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -259,7 +262,7 @@ function Expander({ open, children }: { open: boolean; children: ReactNode }) {
 function RowChevron({ open }: { open: boolean }) {
   return (
     <span
-      className={`shrink-0 text-foreground/40 transition-transform duration-[var(--dur-tap)] ease-[var(--ease-spring)] ${
+      className={`shrink-0 text-muted transition-transform duration-[var(--dur-tap)] ease-[var(--ease-spring)] ${
         open ? "rotate-90" : ""
       }`}
       aria-hidden
@@ -310,8 +313,8 @@ function EventRow({
       >
         <span className="text-lg">{event.emoji}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{event.title}</p>
-          <p className="text-xs text-foreground/50">{formatEventTime(event)}</p>
+          <p className="break-words text-sm font-medium leading-snug">{event.title}</p>
+          <p className="mt-0.5 text-xs text-muted">{formatEventTime(event)}</p>
         </div>
         <RowChevron open={open} />
       </button>
@@ -323,7 +326,6 @@ function EventRow({
             off. Every other row here starts with plain text/no ring, so this
             never showed up until an edit button became the first child. */}
         <div className="space-y-3 px-4 pb-4 pt-1">
-          <p className="text-sm font-medium leading-snug">{event.title}</p>
           {canEditThis && (
             <button
               type="button"
@@ -335,7 +337,7 @@ function EventRow({
           )}
           {event.imageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={mediaSrc(event.imageUrl)} alt="" className="max-h-56 w-full rounded-xl object-cover" />
+            <img src={mediaSrc(event.imageUrl)} alt="" className="max-h-96 w-full rounded-xl object-contain" />
           )}
           <p className="text-xs text-foreground/60">
             📍 <Protected label="Sign in for location">{event.location}</Protected>
@@ -376,7 +378,7 @@ function EventRow({
           )}
           {event.lead && (
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-foreground/40">In charge</p>
+              <p className="text-[11px] uppercase tracking-wide text-muted">In charge</p>
               <p className="mt-0.5 text-sm font-semibold">
                 <PrivateName name={event.lead.name} />
               </p>
@@ -419,6 +421,7 @@ export function DinnerRow({
   days,
   members,
   onSaved,
+  readOnly = false,
 }: {
   dinner: Dinner;
   uid: string | null;
@@ -427,6 +430,8 @@ export function DinnerRow({
   days: string[];
   members: FestMemberOption[];
   onSaved: () => void;
+  /** Archive mode: a gap in a finished year isn't "not planned yet". */
+  readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -445,8 +450,10 @@ export function DinnerRow({
       >
         <span className="text-lg">{dinner.emoji}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">Dinner · {dinner.title}</p>
-          <p className="text-xs text-foreground/50">{formatTime(dinner.time)}</p>
+          <p className="break-words text-sm font-medium leading-snug">{dinnerLabel(dinner.title)}</p>
+          <p className="mt-0.5 text-xs text-muted">
+            {isDinnerPlanned(dinner) ? `${timeOrTbd(dinner.time)}${isSet(dinner.menu) ? ` · ${dinner.menu}` : ""}` : readOnly ? "No details saved" : "Not planned yet"}
+          </p>
         </div>
         <RowChevron open={open} />
       </button>
@@ -455,7 +462,6 @@ export function DinnerRow({
             pill's box-shadow was getting clipped at the top by Expander's
             overflow-hidden with zero top padding here. */}
         <div className="space-y-3 px-4 pb-4 pt-1">
-          <p className="text-sm font-medium leading-snug">Dinner · {dinner.title}</p>
           {canEditThis && (
             <button
               type="button"
@@ -514,7 +520,7 @@ export function DinnerRow({
           )}
 
           <div>
-            <p className="text-[11px] uppercase tracking-wide text-foreground/40">
+            <p className="text-[11px] uppercase tracking-wide text-muted">
               Head chef of the day
             </p>
             <p className="mt-0.5 text-sm font-semibold">
@@ -564,7 +570,7 @@ function DinnerTile({
   return (
     <div className="rounded-xl bg-background/60 p-3 ring-1 ring-border/60">
       <div className="text-lg">{emoji}</div>
-      <p className="mt-1 text-[11px] uppercase tracking-wide text-foreground/40">{label}</p>
+      <p className="mt-1 text-[11px] uppercase tracking-wide text-muted">{label}</p>
       <p className="text-sm font-bold text-primary">{value}</p>
       <p className="text-xs text-foreground/60">{sub}</p>
     </div>

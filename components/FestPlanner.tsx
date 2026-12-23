@@ -18,6 +18,7 @@ import { ModalPortal } from "@/components/ModalPortal";
 import { Sheet, SectionLabel, FIELD } from "@/components/Sheet";
 import { LinksEditor, toEditableLinks, cleanLinks } from "@/components/LinksEditor";
 import { FestLookEditor } from "@/components/FestLookEditor";
+import { FestPageEditor } from "@/components/FestPageEditor";
 import { useSheetDismiss, useSaveStatus } from "@/lib/hooks";
 import { useFestSeason } from "@/lib/useFestSeason";
 import { useIdentity } from "@/components/IdentityProvider";
@@ -70,7 +71,7 @@ import {
 import type { SignupField } from "@/lib/types";
 import { mediaSrc } from "@/lib/mediaToken";
 
-type Section = "schedule" | "dinners" | "dues" | "payees" | "details" | "look" | "images";
+type Section = "page" | "schedule" | "dinners" | "dues" | "payees" | "details" | "look" | "images";
 
 const SECTIONS: { key: Section; label: string; icon: string }[] = [
   { key: "schedule", label: "Schedule", icon: "📅" },
@@ -78,9 +79,13 @@ const SECTIONS: { key: Section; label: string; icon: string }[] = [
   { key: "dues", label: "Dues", icon: "💵" },
   { key: "payees", label: "Payees", icon: "💸" },
   { key: "look", label: "Look", icon: "🎨" },
+  { key: "page", label: "Page", icon: "🧩" },
   { key: "images", label: "Images", icon: "🖼️" },
   { key: "details", label: "Details", icon: "⚙️" },
 ];
+
+/** Top-to-bottom order on the all-in-one master page. */
+const PAGE_ORDER: Section[] = ["details", "look", "page", "schedule", "dinners", "dues", "payees", "images"];
 
 const SECTION_KEYS = new Set<string>(SECTIONS.map((s) => s.key));
 
@@ -258,11 +263,30 @@ export function FestPlanner({ variant = "tabs" }: { variant?: "tabs" | "page" })
   if (variant === "page") {
     return (
       <Frame variant="page">
+        {/* Eight editors on one page is a lot of scrolling on a phone. */}
+        <nav
+          aria-label="Jump to"
+          className="no-scrollbar sticky top-0 z-10 -mx-5 -mt-6 flex gap-2 overflow-x-auto bg-background px-5 py-3 sm:-mx-8 sm:px-8"
+        >
+          {PAGE_ORDER.map((k) => SECTIONS.find((s) => s.key === k)!).map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => document.getElementById(`fest-section-${s.key}`)?.scrollIntoView({ block: "start" })}
+              className="press min-h-11 shrink-0 rounded-full bg-card px-3.5 text-xs font-semibold text-primary ring-1 ring-border"
+            >
+              {s.icon} {s.label}
+            </button>
+          ))}
+        </nav>
         <PageSection id="fest-section-details" icon="⚙️" title="Details">
           <DetailsEditor config={config} schedule={schedule} dinners={dinners} onChanged={reloadDrafts} />
         </PageSection>
         <PageSection id="fest-section-look" icon="🎨" title="Look — cover, colours & background">
           <FestLookEditor config={config} onChanged={reloadDrafts} />
+        </PageSection>
+        <PageSection id="fest-section-page" icon="🧩" title="Page — sections, cards & tabs">
+          <FestPageEditor config={config} onChanged={reloadDrafts} />
         </PageSection>
         <PageSection id="fest-section-schedule" icon="📅" title="Schedule & events">
           <ScheduleEditor items={schedule} days={days} members={members} onChanged={reloadDrafts} />
@@ -286,7 +310,7 @@ export function FestPlanner({ variant = "tabs" }: { variant?: "tabs" | "page" })
   return (
     <Frame variant={variant}>
       {/* Section nav */}
-      <div className="-mx-4 overflow-x-auto px-4">
+      <div className="no-scrollbar -mx-4 overflow-x-auto px-4 py-1">
         <div className="flex gap-2">
           {SECTIONS.map((s) => (
             <button
@@ -313,6 +337,7 @@ export function FestPlanner({ variant = "tabs" }: { variant?: "tabs" | "page" })
       {section === "dues" && <DuesEditor items={dues} onChanged={reloadDrafts} />}
       {section === "payees" && <PayeeEditor items={payees} onChanged={reloadDrafts} />}
       {section === "look" && <FestLookEditor config={config} onChanged={reloadDrafts} />}
+      {section === "page" && <FestPageEditor config={config} onChanged={reloadDrafts} />}
       {section === "images" && <ImagesEditor />}
       {section === "details" && <DetailsEditor config={config} schedule={schedule} dinners={dinners} onChanged={reloadDrafts} />}
     </Frame>
@@ -418,8 +443,8 @@ function RowCard({
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-card p-3 ring-1 ring-border">
       <button onClick={onEdit} className="press min-w-0 flex-1 text-left">
-        <p className="truncate text-sm font-semibold">{title}</p>
-        {subtitle && <p className="truncate text-xs text-foreground/55">{subtitle}</p>}
+        <p className="break-words text-sm font-semibold leading-snug">{title}</p>
+        {subtitle && <p className="mt-0.5 break-words text-xs text-muted">{subtitle}</p>}
       </button>
       <button
         onClick={onEdit}

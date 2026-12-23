@@ -377,7 +377,7 @@ export function EventSheet({
 
             {showDays && (
               <p className="px-0.5 pt-0.5 text-xs text-muted">
-                <span className="font-medium text-primary">Going</span> signs you up for all {days.length} days.
+                <span className="font-medium text-primary">Going</span> {` signs you up for all ${days.length} days. `}
                 Only around part of the week? Just tap the days you&rsquo;ll be there.
               </p>
             )}
@@ -393,7 +393,12 @@ export function EventSheet({
                     ? "You’re here all week"
                     : `You’re here ${mineDays.size} of ${days.length} days`}
               </SectionLabel>
-              <div className="grid grid-flow-col auto-cols-[minmax(54px,1fr)] gap-1.5 overflow-x-auto pb-1">
+              {/* A week fits across even a small phone; it used to scroll, which cut
+                  the last day off at the edge. Only a longer event scrolls. */}
+              <div
+                className={`grid ${days.length > 7 ? "no-scrollbar -mx-1 grid-flow-col auto-cols-[3.4rem] gap-1.5 overflow-x-auto p-1" : "gap-1"}`}
+                style={days.length > 7 ? undefined : { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+              >
                 {days.map((day) => {
                   const d = new Date(`${day}T00:00:00`);
                   const count = byDay[day]?.length ?? 0;
