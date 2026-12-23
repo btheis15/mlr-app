@@ -175,7 +175,9 @@ App-open splash: [`components/SplashIntro.tsx`](components/SplashIntro.tsx) pops
 the green logo center-screen while a short **seasonal animation** plays over it
 ([`SeasonalLogoFX`](components/SeasonalLogoFX.tsx), an SVG overlay in the logo's
 own 1340×896 coordinate space): **fall** leaves drift down and land, **winter**
-snow falls and caps the pines/cabin, **spring** flowers grow up from the bottom,
+snow falls and settles along the real
+outlines of the pines, cabin and hill (`TREETOPS`/`BRANCHES`/`LEDGES`, measured off the
+logo; re-measure if the art changes), **spring** flowers grow up from the bottom,
 **summer** a sun rises top-right. The season comes from
 [`lib/season.ts`](lib/season.ts) (meteorological, northern hemisphere, resolved
 client-side after mount; `?season=winter|spring|summer|fall` overrides it for
