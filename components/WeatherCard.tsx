@@ -274,20 +274,20 @@ export function WeatherCard() {
 
           <ul aria-label="Next six days" className="@container space-y-1.5">
             {snap.days.map((d, i) => (
-              <li key={d.day} className="flex items-center gap-2 text-base tabular-nums">
-                <span className="w-13 shrink-0 font-medium">{d.day}</span>
+              <li key={d.day} className="flex items-center gap-2 text-base tabular-nums @max-[16rem]:gap-1">
+                <span className="w-13 shrink-0 font-medium @max-[16rem]:w-11">{d.day}</span>
                 <WeatherGlyph sky={describeWeather(d.code).sky} size={28} />
                 <span className="sr-only">{describeWeather(d.code).label}</span>
                 <span className="w-9 shrink-0">
                   <Chance pct={d.precipProb} />
                 </span>
-                <span className="w-9 shrink-0 text-right text-white/75">
+                <span className="w-9 shrink-0 text-right text-white/75 @max-[16rem]:ml-auto @max-[16rem]:w-auto">
                   <span className="sr-only">Low </span>
                   {deg(d.lo)}
                 </span>
                 {/* Where this day sits in the week's range; the dot is right now. Hidden
                     when a small phone or large text leaves no room to read it. */}
-                <span aria-hidden className="relative h-1.5 min-w-0 flex-1 rounded-full bg-white/15 @max-[16rem]:invisible">
+                <span aria-hidden className="relative h-1.5 min-w-0 flex-1 rounded-full bg-white/15 @max-[16rem]:hidden">
                   <span
                     className="absolute inset-y-0 rounded-full bg-gradient-to-r from-sky-drop to-sky-sun"
                     style={{ left: `${at(d.lo)}%`, right: `${100 - at(d.hi)}%` }}
@@ -299,16 +299,64 @@ export function WeatherCard() {
                     />
                   )}
                 </span>
-                <span className="w-9 shrink-0 text-right font-semibold">
+                <span className="w-9 shrink-0 text-right font-semibold @max-[16rem]:w-auto @max-[16rem]:min-w-8">
                   <span className="sr-only">High </span>
                   {deg(d.hi)}
                 </span>
               </li>
             ))}
           </ul>
+
+          <Sources snow={snowNow.map((f) => f.label)} />
         </div>
       )}
     </section>
+  );
+}
+
+/** Where the numbers come from, tucked behind a small link. It only explains
+ *  the snow figures that are on the card right now. */
+function Sources({ snow }: { snow: string[] }) {
+  const [show, setShow] = useState(false);
+  const link = "font-semibold text-white underline underline-offset-2";
+  return (
+    <div className="-mb-3 text-center text-xs text-white/75">
+      <button type="button" onClick={() => setShow((s) => !s)} aria-expanded={show} className="min-h-11 px-4 underline underline-offset-2">
+        {show ? "Hide sources" : "Where does this come from?"}
+      </button>
+      {show && (
+        <dl className="space-y-2.5 pb-3 text-left text-sm leading-snug text-white/85">
+          <div>
+            <dt className="font-semibold text-white">Temperature and forecast</dt>
+            <dd>
+              {"From "}
+              <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" className={link}>
+                Open-Meteo
+              </a>
+              {", a free service that combines forecasts from national weather agencies, including NOAA in the U.S. It’s for Tomahawk, not a thermometer at the resort."}
+            </dd>
+          </div>
+          {snow.includes("on the ground") && (
+            <div>
+              <dt className="font-semibold text-white">Snow on the ground</dt>
+              <dd>Also from Open-Meteo. It&rsquo;s a computer estimate for the area, so the yard may be different.</dd>
+            </div>
+          )}
+          {snow.includes("this season") && (
+            <div>
+              <dt className="font-semibold text-white">Snow this season</dt>
+              <dd>
+                {"Estimated snowfall added up since July 1, from Open-Meteo’s "}
+                <a href="https://open-meteo.com/en/docs/historical-weather-api" target="_blank" rel="noopener noreferrer" className={link}>
+                  weather history
+                </a>
+                {" plus its latest numbers for the last few days."}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </div>
   );
 }
 
