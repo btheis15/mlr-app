@@ -2906,6 +2906,8 @@ data, table not migrated yet), so Home never grows an empty box:
     season total joins Open-Meteo's history (runs days behind) with the last 14 days,
     stops at the current hour, and is dropped if any day is missing. Both are model
     estimates. It hides when there's no snow to report.
+  - **Sources:** a small "Where does this come from?" link at the foot of the opened card
+    names the source of each figure. Changing a data source means changing that wording too.
 - [`WhosUpNorthCard`](components/WhosUpNorthCard.tsx) — members-only strip of
   who's at the resort *today*, reusing Ask-for-Help's presence rule (going to
   an event within its ±2-day window, or an approved cabin stay covering today)
