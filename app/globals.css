@@ -478,17 +478,26 @@ html[data-ff] {
    same pieces animate INTO that state. Reduce-motion cancels every animation, so it
    lands on the snapshot too. */
 @keyframes mlr-fx-leaf {
-  0%   { opacity: 0; transform: translate(var(--dx), -600px) rotate(-220deg); }
+  0%   { opacity: 0; transform: translate(var(--dx), -600px) rotate(var(--spin)); }
   8%   { opacity: 1; }
-  40%  { transform: translate(calc(var(--dx) * -0.5), -330px) rotate(-60deg); }
-  70%  { transform: translate(calc(var(--dx) * 0.3), -110px) rotate(40deg); }
+  40%  { transform: translate(calc(var(--dx) * 0.55 + var(--sway)), -330px) rotate(calc(var(--spin) * 0.45)); }
+  70%  { transform: translate(calc(var(--dx) * 0.2 - var(--sway) * 0.6), -110px) rotate(calc(var(--spin) * -0.1)); }
   100% { opacity: 1; transform: translate(0, 0) rotate(0); }
 }
 @keyframes mlr-fx-flake {
-  0%   { opacity: 0; transform: translate(var(--dx), -520px); }
-  10%  { opacity: 1; }
-  55%  { transform: translate(calc(var(--dx) * -0.5), -200px); }
+  0%   { opacity: 0; transform: translate(var(--dx), var(--fall)); }
+  12%  { opacity: 1; }
+  45%  { transform: translate(calc(var(--dx) * 0.5 + var(--sway)), calc(var(--fall) * 0.48)); }
+  75%  { transform: translate(calc(var(--dx) * 0.15 - var(--sway) * 0.4), calc(var(--fall) * 0.17)); }
   100% { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes mlr-fx-passing {
+  0%   { opacity: 0; transform: translate(0, -420px); }
+  12%  { opacity: 0.95; }
+  35%  { transform: translate(calc(var(--dx) * 0.35 + var(--sway)), 35px); }
+  70%  { transform: translate(calc(var(--dx) * 0.7 - var(--sway)), 490px); }
+  85%  { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(var(--dx), 880px); }
 }
 @keyframes mlr-fx-settle {
   from { opacity: 0; transform: translateY(-10px); }
@@ -516,8 +525,10 @@ html[data-ff] {
   50%      { opacity: 0.5; }
 }
 .fx-stem { transform-box: fill-box; transform-origin: 50% 100%; }
-.fx-anim .fx-leaf  { animation: mlr-fx-leaf 1.9s cubic-bezier(0.45, 0.05, 0.4, 1) var(--d, 0s) both; }
-.fx-anim .fx-flake { animation: mlr-fx-flake 1.8s ease-out var(--d, 0s) both; }
+.fx-anim .fx-leaf  { animation: mlr-fx-leaf var(--t, 1.9s) cubic-bezier(0.45, 0.05, 0.4, 1) var(--d, 0s) both; }
+.fx-anim .fx-flake { animation: mlr-fx-flake var(--t, 1.8s) ease-out var(--d, 0s) both; }
+.fx-passing { opacity: 0; }
+.fx-anim .fx-passing { animation: mlr-fx-passing var(--t, 3s) linear var(--d, 0s) infinite both; }
 .fx-anim .fx-settle { animation: mlr-fx-settle 0.9s var(--ease-ios) var(--d, 1s) both; }
 .fx-anim .fx-stem  { animation: mlr-fx-stem 0.8s var(--ease-ios) var(--d, 0s) both; }
 .fx-anim .fx-sprout { animation: mlr-fx-sprout 0.4s ease-out calc(var(--d, 0s) + 0.5s) both; }
