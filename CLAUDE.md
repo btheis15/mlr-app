@@ -178,8 +178,9 @@ own 1340×896 coordinate space): **fall** leaves drift down and land, **winter**
 snow falls and settles along the real
 outlines of the pines, cabin and hill (`TREETOPS`/`BRANCHES`/`LEDGES`, measured off the
 logo; re-measure if the art changes), **spring** flowers grow up from the bottom,
-**summer** a sun rises top-right. Snow, leaves and flowers are **reshuffled on every
-app open** (size, drift, speed, timing, which branches hold snow) from one seed the
+**summer** a sun rises top-right. Falling snow, leaves and flowers are **reshuffled on
+every app open** (size, drift, speed, timing); the settled snow is always the full set, on
+every treetop and branch (Brian asked for that). It all comes from one seed the
 splash and header share, so keep new pieces on `randomizer()` rather than on `i % 2`
 patterns, which read as mirrored. The season comes from
 [`lib/season.ts`](lib/season.ts) (meteorological, northern hemisphere, resolved
