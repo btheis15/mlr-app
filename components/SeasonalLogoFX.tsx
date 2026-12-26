@@ -76,21 +76,13 @@ function flakes(rand: Rand) {
 const TREETOPS: [number, number, number][] = [
   [463, 400, 17], [499, 340, 27], [547, 262, 36], [611, 224, 38], [804, 244, 42], [863, 324, 27],
 ];
-function treetop([x, y, d]: [number, number, number], rand: Rand): string {
-  // Each side reaches down its own amount, so no cap is a mirror image of itself.
-  const side = () => {
-    const depth = d * rand(0.55, 1.12);
-    return { depth, w: 10 + 0.385 * (depth - 8) };
-  };
-  const l = side();
-  const r = side();
-  const sag = () => d * rand(0.12, 0.42);
-  const mid = rand(-0.3, 0.3) * Math.min(l.w, r.w);
-  const midY = y + (l.depth + r.depth) / 2 - 2;
+function treetop([x, y, d]: [number, number, number]): string {
+  const w = 10 + 0.385 * (d - 8);
+  const drip = d * 0.3;
   return (
-    `M${x - l.w},${y + l.depth} L${x - 9},${y + 7} Q${x - 6},${y - 4} ${x},${y - 4} Q${x + 6},${y - 4} ${x + 9},${y + 7} L${x + r.w},${y + r.depth}` +
-    ` Q${x + r.w * 0.7},${y + r.depth + sag()} ${x + mid},${midY}` +
-    ` Q${x - l.w * 0.6},${y + l.depth + sag()} ${x - l.w},${y + l.depth}Z`
+    `M${x - w},${y + d} L${x - 9},${y + 7} Q${x - 6},${y - 4} ${x},${y - 4} Q${x + 6},${y - 4} ${x + 9},${y + 7} L${x + w},${y + d}` +
+    ` Q${x + w * 0.72},${y + d + drip} ${x + w * 0.36},${y + d - 2} Q${x},${y + d + drip * 1.5} ${x - w * 0.36},${y + d - 2}` +
+    ` Q${x - w * 0.72},${y + d + drip} ${x - w},${y + d}Z`
   );
 }
 
@@ -100,11 +92,7 @@ const BRANCHES: [number, number, number, number][] = [
   [779, 296, 770, 320], [829, 296, 838, 320], [484, 369, 476, 391], [879, 361, 888, 383],
   [454, 417, 447, 436], [889, 410, 898, 436], [447, 452, 440, 473], [898, 462, 909, 491], [440, 484, 433, 506],
 ];
-function branch([x1, y1, tipX, tipY]: [number, number, number, number], rand: Rand): string {
-  // Stop anywhere along the edge: some branches hold a full load, some a dusting.
-  const t = rand(0.5, 1);
-  const x2 = x1 + (tipX - x1) * t;
-  const y2 = y1 + (tipY - y1) * t;
+function branch([x1, y1, x2, y2]: [number, number, number, number]): string {
   const inward = x2 < x1 ? 1 : -1;
   return `M${x1},${y1} L${x2 - inward * 2},${y2 - 4} Q${x2 - inward},${y2 + 4} ${x2 + inward * 8},${y2 + 1} Q${x2 + inward * 15},${y2 - 4} ${x1 + inward * 3},${(y1 + y2) / 2} Q${x1 + inward * 5},${y1 + 5} ${x1},${y1}Z`;
 }
@@ -122,12 +110,8 @@ const LEDGES = [
   "M364,569 Q396,532 434,508 Q466,491 503,495 Q533,480 565,484 Q600,473 637,479 Q676,470 716,478 Q754,473 790,484 Q828,481 858,494 Q888,493 908,508 Q944,528 977,569 Q930,535 880,518 Q800,500 735,495 L674,493 Q656,486 638,492 Q560,498 492,516 L485,509 Q471,504 456,511 L450,525 Q405,543 364,569Z",
 ];
 
-/** Every treetop, the cabin and the ground, but only some branches: wind strips a few bare. */
-const settledSnow = (rand: Rand) => [
-  ...TREETOPS.map((t) => treetop(t, rand)),
-  ...BRANCHES.filter(() => rand(0, 1) < 0.62).map((b) => branch(b, rand)),
-  ...LEDGES,
-];
+// The settled snow is always the full set; only what falls is random.
+const SNOW = [...TREETOPS.map(treetop), ...BRANCHES.map(branch), ...LEDGES];
 
 type Flower = { x: number; h: number; c: string };
 const FLOWERS: Flower[] = [
@@ -179,7 +163,7 @@ function Winter({ animate }: { animate: boolean }) {
     const rand = randomizer(2);
     const wind = rand(-70, 70); // one breeze leans the whole snowfall a little
     return {
-      snow: settledSnow(rand).map((d) => ({ d, style: vars({ "--d": secs(rand(0.7, 1.7)) }) })),
+      snow: SNOW.map((d) => ({ d, style: vars({ "--d": secs(rand(0.7, 1.7)) }) })),
       flakes: flakes(rand).map((f) => ({
         ...f,
         style: vars({
